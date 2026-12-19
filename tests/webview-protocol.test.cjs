@@ -41,3 +41,18 @@ test('launcher protocol accepts only complete known messages', () => {
     type: 'showDriverGuide',
   });
 });
+
+test('device launch requires a device and endpoint and drops arbitrary capabilities', () => {
+  const open = {
+    type: 'openDevice',
+    serverUrl: 'http://localhost:4723',
+    deviceId: 'android-1',
+  };
+  assert.deepEqual(
+    parseLauncherMessage({ ...open, caps: { unknown: true } }),
+    open,
+  );
+  assert.equal(parseLauncherMessage({ ...open, serverUrl: '' }), undefined);
+  assert.equal(parseLauncherMessage({ ...open, deviceId: ' ' }), undefined);
+  assert.equal(parseLauncherMessage({ type: 'pollSessions' }), undefined);
+});

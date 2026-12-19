@@ -90,11 +90,41 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       await state.innerText(),
       new RegExp(serverUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
+    await frame.locator('#profiles').click();
+    const picker = frame
+      .page()
+      .locator('.quick-input-widget input:visible')
+      .first();
+    await picker.fill('Test server', { timeout: 10000 });
+    await picker.press('Enter');
+    await picker.waitFor({ state: 'hidden', timeout: 10000 });
+    await input.fill(`${serverUrl}/other`);
+    await frame.locator('#profiles').click();
+    await picker.waitFor({ state: 'visible', timeout: 10000 });
+    await picker.press('Enter');
+    await frame.waitForFunction(
+      (url) => document.querySelector('#server-url').value === url,
+      serverUrl,
+      { timeout: 10000 },
+    );
+    console.log('PASS save and switch server profiles');
     await frame.locator('#running-sessions summary').click();
     await frame.locator('#list-sessions').click();
     const session = frame.locator('#session-list button');
     await session.waitFor({ state: 'visible', timeout: 10000 });
+    const auto = frame.locator('#auto-sessions');
+    assert.equal(await auto.isChecked(), false);
+    await auto.check();
+    await frame
+      .locator('#session-list strong')
+      .filter({ hasText: 'phone-2' })
+      .waitFor({ timeout: 5000 });
+    await frame
+      .locator('#session-list strong')
+      .filter({ hasText: 'phone-3' })
+      .waitFor({ timeout: 16000 });
     await input.fill(`${serverUrl}/other`);
+    assert.equal(await auto.isChecked(), false);
     assert.equal(await session.count(), 0);
     console.log('PASS session listing and invalidation on URL change');
     console.log('PASS sidebar rendering and connection message round trip');
@@ -109,10 +139,13 @@ async function main() {
       path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'aib-'),
     ),
   );
+  let requestCount = 0;
   const server = http.createServer((request, response) => {
     if (request.url === '/appium/sessions') {
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ value: [{ id: 'phone' }] }));
+      response.end(
+        JSON.stringify({ value: [{ id: `phone-${++requestCount}` }] }),
+      );
       return;
     }
     if (request.url !== '/status') {

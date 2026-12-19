@@ -9,7 +9,12 @@ import {
   probeServer,
   serverKey,
 } from './connection';
-import { capabilitiesFor, type DeviceReport, listDevices } from './devices';
+import {
+  capabilitiesFor,
+  type Device,
+  type DeviceReport,
+  listDevices,
+} from './devices';
 import {
   type AppiumRuntime,
   checkEnvironment,
@@ -20,10 +25,14 @@ import {
   resolveWorkspaceAppiumExecutable,
 } from './environment';
 import { setLanguage, t } from './i18n';
-import { InspectorPanelManager } from './inspector-panel-manager';
+import {
+  type InspectorOptions,
+  InspectorPanelManager,
+} from './inspector-panel-manager';
 import { startInspectorProxy } from './inspector-proxy';
 import { LauncherController } from './launcher-controller';
 import { inspectorUrl, launcherHtml, officialHtml } from './official';
+import { chooseServerProfile } from './server-profiles';
 import { listRunningSessions, type SessionReport } from './sessions';
 import { InspectorSettingsStore } from './settings';
 import { type LauncherMessage, parseLauncherMessage } from './webview-protocol';
@@ -133,7 +142,7 @@ export function activate(context: vscode.ExtensionContext): void {
     post,
     output,
     handlePassiveMessage,
-    dispatchMessage,
+    (message) => dispatchMessage(message, context.globalState),
     getLoadingLabel,
   );
   context.subscriptions.push(
@@ -246,14 +255,29 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
   return true;
 }
 
-async function dispatchMessage(message: LauncherMessage): Promise<void> {
+async function dispatchMessage(
+  message: LauncherMessage,
+  storage: vscode.Memento,
+): Promise<void> {
   switch (message.type) {
     case 'listDevices':
       return loadDevices();
+    case 'serverProfiles': {
+      const serverUrl = await chooseServerProfile(
+        vscode.window,
+        storage,
+        message.serverUrl,
+      );
+      if (serverUrl) post({ type: 'profileSelected', serverUrl });
+      return;
+    }
+    case 'pollSessions':
     case 'listSessions':
-      return loadSessions(message.serverUrl);
+      return loadSessions(message.serverUrl, message.type === 'pollSessions');
     case 'attachSession':
       return attachSession(message);
+    case 'openDevice':
+      return startOfficial(message.serverUrl, selectedDevice(message.deviceId));
     case 'deviceCapabilities':
     case 'copyCapabilities':
       return copyCapabilities(message);
@@ -292,21 +316,31 @@ async function loadDevices(): Promise<void> {
   post({ type: 'devices', report: deviceReport });
 }
 
-async function loadSessions(serverUrl: string): Promise<void> {
-  if (!vscode.workspace.isTrusted)
-    throw new Error(
-      t(
-        '起動中セッションの一覧にはセッションIDが含まれます。ワークスペースを信頼してから実行してください。',
-        'Running session lists include session IDs. Trust this workspace before continuing.',
-      ),
-    );
+async function loadSessions(
+  serverUrl: string,
+  background: boolean,
+): Promise<void> {
   const request = ++sessionRequest;
-  sessionReport = undefined;
-  const report = await listRunningSessions(serverUrl);
-  if (request !== sessionRequest) return;
-  sessionReport = report;
-  officialServer = serverUrl;
-  post({ type: 'sessions', report, requestedUrl: serverUrl });
+  if (!background) sessionReport = undefined;
+  try {
+    if (!vscode.workspace.isTrusted)
+      throw new Error(
+        t(
+          '起動中セッションの一覧にはセッションIDが含まれます。ワークスペースを信頼してから実行してください。',
+          'Running session lists include session IDs. Trust this workspace before continuing.',
+        ),
+      );
+    const report = await listRunningSessions(serverUrl);
+    if (request !== sessionRequest) return;
+    sessionReport = report;
+    if (!background) officialServer = serverUrl;
+    post({ type: 'sessions', report, requestedUrl: serverUrl });
+  } catch (error) {
+    if (request !== sessionRequest) return;
+    sessionReport = undefined;
+    post({ type: 'sessionsFailed', requestedUrl: serverUrl });
+    throw error;
+  }
 }
 
 async function attachSession(
@@ -319,10 +353,10 @@ async function attachSession(
         'Trust this workspace before attaching to an existing session.',
       ),
     );
-  if (
-    sessionReport?.serverUrl !== serverKey(message.serverUrl) ||
-    !sessionReport.sessions.some((session) => session.id === message.sessionId)
-  )
+  const session = sessionReport?.sessions.find(
+    (item) => item.id === message.sessionId,
+  );
+  if (!session || sessionReport?.serverUrl !== serverKey(message.serverUrl))
     throw new Error(
       t(
         '接続先のセッション一覧を更新してください。',
@@ -331,7 +365,24 @@ async function attachSession(
     );
   await vscode.env.clipboard.writeText(message.sessionId);
   connectionMonitor.watch(message.serverUrl);
-  await openOfficial(message.serverUrl, false, message.sessionId);
+  await openOfficial(message.serverUrl, {
+    attachSessionId: message.sessionId,
+    label: [session.platformName, session.deviceName]
+      .filter(Boolean)
+      .join(' · '),
+  });
+}
+
+function selectedDevice(deviceId: string): Device {
+  const device = deviceReport?.devices.find((item) => item.id === deviceId);
+  if (!vscode.workspace.isTrusted || !device)
+    throw new Error(
+      t(
+        '端末一覧を更新し、端末を選択してください。',
+        'Refresh the device list and select a device.',
+      ),
+    );
+  return device;
 }
 
 async function copyCapabilities(
@@ -340,18 +391,9 @@ async function copyCapabilities(
     { type: 'deviceCapabilities' | 'copyCapabilities' }
   >,
 ): Promise<void> {
-  const device = deviceReport?.devices.find(
-    (item) => item.id === message.deviceId,
-  );
-  if (!device)
-    throw new Error(
-      t(
-        '端末一覧を更新し、端末を選択してください。',
-        'Refresh the device list and select a device.',
-      ),
-    );
+  const device = selectedDevice(message.deviceId);
   const text = capabilitiesFor(device);
-  post({ type: 'capabilitiesTemplate', text });
+  post({ type: 'capabilitiesTemplate', text, deviceId: device.id });
   if (message.type === 'copyCapabilities') {
     await vscode.env.clipboard.writeText(text);
     post({ type: 'capabilitiesCopied' });
@@ -376,7 +418,7 @@ async function reconnect(serverUrl: string): Promise<void> {
         'Cannot connect to Appium Server. Start an extension-managed server with “Start and Open Official Inspector”; start external servers at their original source, then reconnect.',
       ),
     );
-  await openOfficial(serverUrl, true);
+  await openOfficial(serverUrl, { reuseExisting: true });
   post({
     type: 'notice',
     level: 'success',
@@ -505,10 +547,13 @@ async function showDriverGuide(): Promise<void> {
   });
 }
 
-async function startOfficial(serverUrl: string): Promise<void> {
+async function startOfficial(
+  serverUrl: string,
+  device?: Device,
+): Promise<void> {
   connectionMonitor.watch(serverUrl);
   if (await appiumServer.isReachable(serverKey(serverUrl)))
-    return openOfficial(serverUrl);
+    return openOfficial(serverUrl, { device });
   const report = await inspectEnvironment();
   if (!report.canStart)
     throw new Error(
@@ -523,7 +568,7 @@ async function startOfficial(serverUrl: string): Promise<void> {
     label: t('Appium Server を起動しています…', 'Starting Appium Server…'),
   });
   await appiumServer.start(serverUrl);
-  await openOfficial(serverUrl);
+  await openOfficial(serverUrl, { device });
 }
 
 function getLoadingLabel(message: LauncherMessage): string | undefined {
@@ -565,6 +610,7 @@ function getLoadingLabel(message: LauncherMessage): string | undefined {
         'ドライバーの導入方法を準備しています…',
         'Preparing driver options…',
       );
+    case 'openDevice':
     case 'startOfficial':
       return t(
         '公式 Inspector を起動しています…',
@@ -623,8 +669,7 @@ async function inspectEnvironment(): Promise<EnvironmentReport> {
 
 async function openOfficial(
   rawUrl: string,
-  reuseExisting = false,
-  attachSessionId?: string,
+  options: InspectorOptions = {},
 ): Promise<void> {
   const url = inspectorUrl(rawUrl);
   let response: Response;
@@ -651,12 +696,7 @@ async function openOfficial(
   }
   officialServer = rawUrl;
   const normalizedServerUrl = normalizeServerUrl(rawUrl);
-  await inspectorPanels.open(
-    url,
-    normalizedServerUrl,
-    attachSessionId,
-    reuseExisting,
-  );
+  await inspectorPanels.open(url, normalizedServerUrl, options);
 }
 
 function postAttachResult(result: unknown): void {

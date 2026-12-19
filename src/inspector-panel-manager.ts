@@ -1,5 +1,6 @@
 import type { readFile as readFileType } from 'node:fs/promises';
 import type * as vscode from 'vscode';
+import { type Device, deviceCapabilities } from './devices';
 import type { startInspectorProxy } from './inspector-proxy';
 import type { officialHtml } from './official';
 import {
@@ -17,6 +18,13 @@ interface InspectorMessage {
   values?: unknown;
   text?: unknown;
   id?: unknown;
+}
+
+export interface InspectorOptions {
+  reuseExisting?: boolean;
+  attachSessionId?: string;
+  label?: string;
+  device?: Device;
 }
 
 interface InspectorPanelState {
@@ -60,8 +68,7 @@ export class InspectorPanelManager implements vscode.Disposable {
   async open(
     upstream: URL,
     normalizedServerUrl: string,
-    attachSessionId?: string,
-    reuseExisting = false,
+    { attachSessionId, reuseExisting, device, label }: InspectorOptions = {},
   ): Promise<void> {
     if (reuseExisting) {
       for (const [panel, state] of this.panels) {
@@ -109,14 +116,23 @@ export class InspectorPanelManager implements vscode.Disposable {
             token,
             keys: settingKeys,
             values,
+            device: device
+              ? {
+                  caps: deviceCapabilities(device),
+                  path: new URL(normalizedServerUrl).pathname,
+                }
+              : undefined,
             upstreamPort: upstream.port || '80',
           }).replaceAll('<', String.raw`\u003c`),
         ),
       'Could not connect to Appium Server.',
     );
+    const display = device ? `${device.platform} · ${device.name}` : label;
     const panel = this.dependencies.vscode.window.createWebviewPanel(
       'appiumInspectorBridge.official',
-      `Appium Inspector Bridge · ${upstream.host}`,
+      [display, 'Appium Inspector Bridge', upstream.host]
+        .filter(Boolean)
+        .join(' · '),
       this.panels.size
         ? this.dependencies.vscode.ViewColumn.Beside
         : this.dependencies.vscode.ViewColumn.One,

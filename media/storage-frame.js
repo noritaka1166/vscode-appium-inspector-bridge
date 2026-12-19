@@ -7,6 +7,32 @@
   const parentOrigin = globalThis.document?.referrer
     ? new URL(globalThis.document.referrer).origin
     : '*';
+  // Supply the official Inspector builder state locally, without a navigation or session start.
+  if (config.device) {
+    const url = new URL(location.href);
+    url.searchParams.set(
+      'state',
+      JSON.stringify({
+        serverType: 'remote',
+        server: {
+          remote: {
+            hostname: location.hostname,
+            port: location.port,
+            path: config.device.path,
+            ssl: false,
+          },
+        },
+        caps: Object.entries(config.device.caps).map(([name, value]) => ({
+          id: name,
+          name,
+          value,
+          type: 'text',
+          enabled: true,
+        })),
+      }),
+    );
+    history.replaceState(history.state, '', url);
+  }
   const keys = config.keys;
   const storage = window.localStorage;
   const proto = Storage.prototype;

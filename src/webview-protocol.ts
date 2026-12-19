@@ -7,8 +7,11 @@
 export const launcherMessageTypes = [
   'deviceCapabilities',
   'copyCapabilities',
+  'openDevice',
   'listDevices',
   'listSessions',
+  'pollSessions',
+  'serverProfiles',
   'attachSession',
   'startOfficial',
   'openOfficial',
@@ -31,6 +34,8 @@ type ServerMessageType = Extract<
   | 'watchServer'
   | 'reconnect'
   | 'listSessions'
+  | 'pollSessions'
+  | 'serverProfiles'
 >;
 type DeviceMessageType = Extract<
   LauncherMessageType,
@@ -39,13 +44,14 @@ type DeviceMessageType = Extract<
 type AttachMessageType = Extract<LauncherMessageType, 'attachSession'>;
 
 export type LauncherMessage =
+  | { type: 'openDevice'; deviceId: string; serverUrl: string }
   | { type: DeviceMessageType; deviceId: string }
   | { type: AttachMessageType; serverUrl: string; sessionId: string }
   | { type: ServerMessageType; serverUrl: string }
   | {
       type: Exclude<
         LauncherMessageType,
-        DeviceMessageType | ServerMessageType | AttachMessageType
+        DeviceMessageType | ServerMessageType | AttachMessageType | 'openDevice'
       >;
     };
 
@@ -68,11 +74,23 @@ export function parseLauncherMessage(
 ): LauncherMessage | undefined {
   if (!isRecord(value) || typeof value.type !== 'string') return undefined;
   switch (value.type) {
+    case 'openDevice': {
+      const deviceId = nonEmptyString(value, 'deviceId');
+      const serverUrl = nonEmptyString(value, 'serverUrl');
+      return deviceId && serverUrl
+        ? { type: value.type, deviceId, serverUrl }
+        : undefined;
+    }
     case 'deviceCapabilities':
     case 'copyCapabilities': {
       const deviceId = nonEmptyString(value, 'deviceId');
       return deviceId ? { type: value.type, deviceId } : undefined;
     }
+    case 'serverProfiles':
+      return typeof value.serverUrl === 'string'
+        ? { type: value.type, serverUrl: value.serverUrl }
+        : undefined;
+    case 'pollSessions':
     case 'listSessions':
     case 'startOfficial':
     case 'openOfficial':

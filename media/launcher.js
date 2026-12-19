@@ -24,7 +24,14 @@ const text = window.appiumInspectorBridgeText || {
 };
 const previous = vscode.getState();
 if (previous?.serverUrl) $('server-url').value = previous.serverUrl;
-$('server-url').oninput = () => $('session-list').replaceChildren();
+let sessionTimer;
+function resetSessions() {
+  clearInterval(sessionTimer);
+  $('auto-sessions').checked = false;
+  $('session-list').replaceChildren();
+}
+$('server-url').oninput = resetSessions;
+$('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
   vscode.setState({ serverUrl: $('server-url').value });
   send('watchServer');
@@ -45,13 +52,33 @@ $('list-sessions').onclick = () => {
   $('session-list').replaceChildren();
   send('listSessions');
 };
+function pollSessions() {
+  if (
+    $('auto-sessions').checked &&
+    $('running-sessions').open &&
+    !document.hidden &&
+    !document.querySelector('main').inert &&
+    $('server-url').value.trim()
+  )
+    send('pollSessions');
+}
+$('auto-sessions').onchange = () => {
+  clearInterval(sessionTimer);
+  if ($('auto-sessions').checked) {
+    pollSessions();
+    sessionTimer = setInterval(pollSessions, 10000);
+  }
+};
 $('device-select').onchange = () => {
   resetCopyFeedback();
   $('device-caps').value = '';
   $('copy-caps').disabled = true;
+  $('open-device').disabled = true;
   if ($('device-select').value)
     send('deviceCapabilities', { deviceId: $('device-select').value });
 };
+$('open-device').onclick = () =>
+  send('openDevice', { deviceId: $('device-select').value });
 $('copy-caps').onclick = () =>
   send('copyCapabilities', { deviceId: $('device-select').value });
 let copyResetTimer;
@@ -80,10 +107,13 @@ function showDevices(data) {
   select.disabled = !data.report.devices.length;
   $('device-caps').value = '';
   $('copy-caps').disabled = true;
+  $('open-device').disabled = true;
   $('device-notes').textContent = data.report.notes.join('\n');
 }
 
 function showCapabilities(data) {
+  if (data.deviceId !== $('device-select').value) return;
+  $('open-device').disabled = false;
   resetCopyFeedback();
   $('device-caps').value = data.text;
   $('copy-caps').disabled = false;
@@ -122,7 +152,7 @@ function showSessions(data) {
       session.automationName,
       session.id,
     ]
-      .filter(Boolean)
+      .filter((value) => value && value !== title.textContent)
       .join(' · ');
     const attach = document.createElement('button');
     attach.type = 'button';
@@ -132,7 +162,9 @@ function showSessions(data) {
         serverUrl: data.requestedUrl,
         sessionId: session.id,
       });
-    card.append(title, details, attach);
+    card.append(title);
+    if (details.textContent) card.append(details);
+    card.append(attach);
     list.append(card);
   }
 }
@@ -208,6 +240,14 @@ function showNotice(data) {
 
 const messageHandlers = {
   devices: showDevices,
+  profileSelected: ({ serverUrl }) => {
+    resetSessions();
+    $('server-url').value = serverUrl;
+    $('server-url').onchange();
+  },
+  sessionsFailed: ({ requestedUrl }) => {
+    if (requestedUrl === $('server-url').value) resetSessions();
+  },
   sessions: showSessions,
   capabilitiesTemplate: showCapabilities,
   capabilitiesCopied: showCopied,

@@ -100,6 +100,21 @@ function host(
     require: (name) => {
       if (name === './sessions') return { listRunningSessions };
       if (name === 'vscode') return vscode;
+      if (name === './devices')
+        return {
+          ...require('../out/devices'),
+          listDevices: async () => ({
+            devices: [
+              {
+                id: 'ios-1',
+                name: 'iPhone Test',
+                platform: 'iOS',
+                udid: 'udid-1',
+              },
+            ],
+            notes: [],
+          }),
+        };
       if (name === './environment')
         return {
           checkEnvironment: async () => ({ canStart: true, items: [] }),
@@ -240,4 +255,30 @@ test('late session results are discarded after changing the server', async () =>
   pending.resolve({ serverUrl, sessions: [{ id: 'old' }] });
   await request;
   assert.ok(!h.events.some((m) => m.type === 'sessions'));
+});
+
+test('openDevice uses a listed device and does not copy capabilities', async () => {
+  const h = host();
+  const message = {
+    type: 'openDevice',
+    deviceId: 'ios-1',
+    serverUrl: 'http://127.0.0.1:4723',
+  };
+  await h.send(message);
+  assert.equal(h.panels().length, 0);
+  await h.send({ type: 'listDevices' });
+  await h.send({ ...message, deviceId: 'missing' });
+  assert.equal(h.panels().length, 0);
+  await h.send(message);
+  assert.equal(h.panels().length, 1);
+  assert.match(h.panels()[0].title, /iOS · iPhone Test/);
+  assert.deepEqual(h.clipboard, []);
+});
+test('session polling leaves the launcher interactive and stops on failure', async () => {
+  const h = host(async () => {
+    throw new Error('offline');
+  });
+  await h.send({ type: 'pollSessions', serverUrl: 'http://localhost:4723' });
+  assert.ok(h.events.some((e) => e.type === 'sessionsFailed'));
+  assert.ok(!h.events.some((e) => e.type === 'loading' && e.active));
 });

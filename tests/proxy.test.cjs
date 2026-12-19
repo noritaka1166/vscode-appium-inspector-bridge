@@ -8,7 +8,7 @@ test('relay injects only Inspector HTML, forwards session bodies, rejects other 
   const upstream = http.createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    seen.push({ path: req.url, body });
+    seen.push({ path: req.url, body, referrer: req.headers.referer });
     res.setHeader(
       'Content-Type',
       req.url === '/inspector' ? 'text/html' : 'application/json',
@@ -31,7 +31,13 @@ test('relay injects only Inspector HTML, forwards session bodies, rejects other 
       'const token = __BRIDGE_TOKEN__;',
       () => `const theme = '${theme}';`,
     );
-    const html = await (await fetch(relay.url)).text();
+    const reload = new URL(relay.url);
+    reload.searchParams.set('state', 'device-info');
+    const html = await (
+      await fetch(reload, { headers: { referer: reload.href } })
+    ).text();
+    assert.equal(seen[0].path, '/inspector');
+    assert.equal(seen[0].referrer, undefined);
     assert.ok(html.includes(relay.token));
     assert.ok(
       html.indexOf("const theme = 'dark'") < html.indexOf('src="app.js"'),

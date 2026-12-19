@@ -29,8 +29,11 @@ export async function startInspectorProxy(
       res.writeHead(403).end();
       return;
     }
+    if (target.pathname === '/inspector') target.searchParams.delete('state');
     const headers = { ...req.headers, host: upstream.host };
     delete headers.origin;
+    // The local Inspector URL can contain the selected device's capabilities.
+    delete headers.referer;
     delete headers['accept-encoding'];
     const failRelay = (): void => {
       if (res.writableEnded) return;

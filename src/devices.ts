@@ -245,16 +245,16 @@ export async function listDevices(
   };
 }
 
+export function deviceCapabilities(device: Device) {
+  return {
+    platformName: device.platform,
+    'appium:automationName':
+      device.platform === 'Android' ? 'UiAutomator2' : 'XCUITest',
+    'appium:udid': device.udid,
+    'appium:deviceName': device.name,
+  };
+}
+
 export function capabilitiesFor(device: Device): string {
-  return JSON.stringify(
-    {
-      platformName: device.platform,
-      'appium:automationName':
-        device.platform === 'Android' ? 'UiAutomator2' : 'XCUITest',
-      'appium:udid': device.udid,
-      'appium:deviceName': device.name,
-    },
-    null,
-    2,
-  );
+  return JSON.stringify(deviceCapabilities(device), null, 2);
 }

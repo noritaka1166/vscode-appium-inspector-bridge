@@ -9,7 +9,8 @@ const {
   withAttachServer,
 } = require('../out/settings');
 
-function frame(values, port) {
+function frame(values, port, device) {
+  let pageUrl = new URL(`http://127.0.0.1:${port}/inspector`);
   class Storage {
     constructor() {
       this.data = new Map();
@@ -36,6 +37,7 @@ function frame(values, port) {
         '__INSPECTOR_STORAGE__',
         JSON.stringify({
           values,
+          device,
           keys: settingKeys,
           token: 'test',
           upstreamPort: '4723',
@@ -45,11 +47,17 @@ function frame(values, port) {
     {
       Storage,
       window: { localStorage },
-      location: { port },
+      URL,
+      location: pageUrl,
+      history: {
+        replaceState: (_, __, url) => {
+          pageUrl = url;
+        },
+      },
       parent: { postMessage: (m) => messages.push(m) },
     },
   );
-  return { localStorage, messages, Storage };
+  return { localStorage, messages, Storage, pageUrl };
 }
 
 test('settings restore before app startup across relay ports; saved capabilities untouched', () => {
@@ -149,4 +157,29 @@ test('independent tabs merge changes and clear only their own stored keys', asyn
     SAVED_SESSIONS: '[{"name":"phone"}]',
   });
   await assert.rejects(store.save('server', { unknown: null }));
+});
+
+test('device opens an editable local session builder without starting or saving', () => {
+  const device = {
+    path: '/wd/hub',
+    caps: {
+      platformName: 'iOS',
+      'appium:deviceName': 'iPhone & <Test>',
+      'appium:udid': 'abc',
+    },
+  };
+  const { pageUrl, messages } = frame({}, '51234', device);
+  const state = JSON.parse(pageUrl.searchParams.get('state'));
+  assert.equal(pageUrl.searchParams.has('autoStart'), false);
+  assert.deepEqual(state.server.remote, {
+    hostname: '127.0.0.1',
+    port: '51234',
+    path: '/wd/hub',
+    ssl: false,
+  });
+  assert.deepEqual(
+    Object.fromEntries(state.caps.map((cap) => [cap.name, cap.value])),
+    device.caps,
+  );
+  assert.equal(messages.length, 0);
 });

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - Unreleased
+
+### Added
+
+- Open a prefilled Inspector tab from a device and show platform and device names on device and Attach tabs.
+- Save, switch and delete named local server profiles.
+- Optionally refresh visible running sessions every 10 seconds.
+
+## [0.1.2] - 2026-12-20
+
+### Fixed
+
+- Merge Inspector settings by key so edits in another tab preserve unrelated saved capabilities.
+- Restore session listing and discard stale sessions when switching servers.
+- Use port 4723 consistently when omitted and preserve explicit port 80.
+- Stop the managed Appium process after a startup timeout so the user can retry.
+
 ## [0.1.1] - 2026-09-21
 
 ### Added
@@ -33,6 +50,23 @@ Initial public release.
 - Require confirmation before stopping a managed server or reloading Inspector.
 
 ## 日本語
+
+### [0.2.0] - 未リリース
+
+### 追加
+
+- 端末を選んでCapabilities入力済みのInspectorを開き、端末選択・Attach時のタブにOSと端末名を表示
+- 名前付きのローカル接続先を保存・切り替え・削除
+- 起動中セッションの一覧を表示中に10秒間隔で自動更新できるオプション
+
+### [0.1.2] - 2026-12-20
+
+### 修正
+
+- 複数タブで設定を変更しても、別のタブで保存したCapabilitiesが消えないようキー単位で保存
+- セッション一覧の取得を修正し、接続先変更時に古い一覧を無効化
+- ポート省略時は4723に統一し、明示的な80番指定を維持
+- 起動タイムアウト時に拡張管理のAppiumを停止し、再試行できるように修正
 
 ### [0.1.1] - 2026-09-21
 

@@ -17,7 +17,7 @@ export class LauncherController {
   ) {}
 
   get isBusy(): boolean {
-    return this.activeOperations.size > 0;
+    return [...this.activeOperations.values()].some(Boolean);
   }
 
   async handle(message: LauncherMessage): Promise<void> {
@@ -55,8 +55,12 @@ export class LauncherController {
         return `${message.type}:${message.deviceId}`;
       case 'attachSession':
         return `${message.type}:${message.serverUrl}:${message.sessionId}`;
+      case 'pollSessions':
       case 'listSessions':
+        return `sessions:${message.serverUrl}`;
+      case 'openDevice':
       case 'startOfficial':
+        return 'startOfficial';
       case 'openOfficial':
       case 'reconnect':
         return `${message.type}:${message.serverUrl}`;

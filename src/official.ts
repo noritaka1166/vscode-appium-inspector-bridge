@@ -269,12 +269,15 @@ export function launcherHtml(
         sessions: '起動中セッション',
         sessionHelp:
           '選択したセッションを新しい公式 Inspector タブへ接続します。',
+        profiles: '接続先を保存・切り替え',
+        autoRefresh: '10秒ごとに更新',
         refreshSessions: 'セッション一覧を更新',
         deviceHelp:
           'ローカル端末を選んでJSONを生成します。端末の自動起動は行いません。',
         refresh: '端末一覧を更新',
         device: '端末',
         update: '端末一覧を更新してください',
+        openDevice: '選択した端末で Inspector を開く',
         copyJson: 'JSONをコピー',
         environment: '環境チェック結果',
         setup: '初回セットアップ',
@@ -294,12 +297,15 @@ export function launcherHtml(
         sessions: 'Running Sessions',
         sessionHelp:
           'Attach the selected session in a new official Inspector tab.',
+        profiles: 'Save or Switch Server',
+        autoRefresh: 'Refresh every 10 seconds',
         refreshSessions: 'Refresh Sessions',
         deviceHelp:
           'Generate JSON from a local device. This does not start devices.',
         refresh: 'Refresh Devices',
         device: 'Device',
         update: 'Refresh devices first',
+        openDevice: 'Open Inspector for Selected Device',
         copyJson: 'Copy JSON',
         environment: 'Environment Check Results',
         setup: 'Initial Setup',
@@ -309,7 +315,7 @@ export function launcherHtml(
   const details = ja
     ? {
         device:
-          '公式InspectorのJSON Representationの鉛筆を押し、全選択して貼り付けてください。対象アプリに応じて appium:app、Androidの appium:appPackage / appium:appActivity、iOSの appium:bundleId を追加します。保存は公式UIのSave Asを使用してください。',
+          '必要に応じてAppium Serverを起動し、端末情報を入力した新しいタブを開きます。対象アプリに応じて appium:app、Androidの appium:appPackage / appium:appActivity、iOSの appium:bundleId を追加します。保存は公式UIのSave Asを使用してください。',
         env: 'VS Code が使用するローカル Appium 環境の導入状況です。端末・SDK の動作や、起動済みサーバーの環境は検証しません。',
         setup:
           'Appium 3 と Inspector プラグインが必要です。下のボタンは現在の Appium 環境に公式プラグインをインストールします。',
@@ -319,7 +325,7 @@ export function launcherHtml(
       }
     : {
         device:
-          'In the official Inspector, click the JSON Representation pencil, select all, and paste. Add appium:app, Android appium:appPackage / appium:appActivity, or iOS appium:bundleId as needed. Use Save As in the official UI to save.',
+          'Open a prefilled tab and start Appium Server if needed. Add appium:app, Android appium:appPackage / appium:appActivity, or iOS appium:bundleId as needed. Use Save As in the official UI to save.',
         env: 'This checks the local Appium environment used by VS Code. It does not validate devices, SDKs, or a running external server.',
         setup:
           'Appium 3 and the Inspector plugin are required. This installs the official plugin in the current Appium environment.',
@@ -327,5 +333,67 @@ export function launcherHtml(
         usage:
           'Edit capabilities and start or end sessions in the official Inspector. Use Open in a New Inspector Tab to inspect multiple sessions side by side. End sessions before stopping the server.',
       };
-  return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${style}"></head><body><main><h1>Appium Inspector Bridge</h1><label>Appium Server URL<input id="server-url" value="http://127.0.0.1:4723" spellcheck="false"></label><button id="launch">${labels.launch}</button><button id="open">${labels.open}</button><div class="row"><button id="stop">${labels.stop}</button><button id="logs">${labels.logs}</button></div><p id="server-state">${labels.state}</p><p id="connection-state" role="status" aria-live="polite">${labels.connection}</p><button id="reconnect">${labels.reconnect}</button><button id="check-environment">${labels.check}</button><details id="running-sessions"><summary>${labels.sessions}</summary><p>${labels.sessionHelp}</p><button id="list-sessions">${labels.refreshSessions}</button><div id="session-list" role="status" aria-live="polite"></div></details><details id="device-tools"><summary>${labels.devices}</summary><p>${labels.deviceHelp}</p><button id="list-devices">${labels.refresh}</button><p id="device-notes" role="status"></p><label>${labels.device}<select id="device-select" disabled><option value="">${labels.update}</option></select></label><label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label><button id="copy-caps" disabled>${labels.copyJson}</button><p>${details.device}</p></details><details id="environment" hidden><summary>${labels.environment}</summary><p>${details.env}</p><div id="environment-results" role="status" aria-live="polite"></div></details><details><summary>${labels.setup}</summary><p>${details.setup}</p><button id="install">${labels.install}</button><p>${details.drivers}</p></details><details><summary>${labels.usage}</summary><p>${details.usage}</p></details><p id="notice" role="status"></p></main><div id="loading" hidden role="status"><span id="loading-label">${text.working}</span></div><script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script><script nonce="${nonce}" src="${script}"></script></body></html>`;
+  return `<!doctype html>
+<html lang="${ja ? 'ja' : 'en'}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource}; script-src 'nonce-${nonce}';">
+    <link rel="stylesheet" href="${style}">
+  </head>
+  <body>
+    <main>
+      <h1>Appium Inspector Bridge</h1>
+      <label>Appium Server URL<input id="server-url" value="http://127.0.0.1:4723" spellcheck="false"></label>
+      <button id="profiles">${labels.profiles}</button>
+      <button id="launch">${labels.launch}</button>
+      <button id="open">${labels.open}</button>
+      <div class="row">
+        <button id="stop">${labels.stop}</button>
+        <button id="logs">${labels.logs}</button>
+      </div>
+      <p id="server-state">${labels.state}</p>
+      <p id="connection-state" role="status" aria-live="polite">${labels.connection}</p>
+      <button id="reconnect">${labels.reconnect}</button>
+      <button id="check-environment">${labels.check}</button>
+      <details id="running-sessions">
+        <summary>${labels.sessions}</summary>
+        <p>${labels.sessionHelp}</p>
+        <button id="list-sessions">${labels.refreshSessions}</button>
+        <label class="auto-refresh"><input type="checkbox" id="auto-sessions">${labels.autoRefresh}</label>
+        <div id="session-list" role="status" aria-live="polite"></div>
+      </details>
+      <details id="device-tools">
+        <summary>${labels.devices}</summary>
+        <p>${labels.deviceHelp}</p>
+        <button id="list-devices">${labels.refresh}</button>
+        <p id="device-notes" role="status"></p>
+        <label>${labels.device}<select id="device-select" disabled><option value="">${labels.update}</option></select></label>
+        <button id="open-device" disabled>${labels.openDevice}</button>
+        <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
+        <button id="copy-caps" disabled>${labels.copyJson}</button>
+        <p>${details.device}</p>
+      </details>
+      <details id="environment" hidden>
+        <summary>${labels.environment}</summary>
+        <p>${details.env}</p>
+        <div id="environment-results" role="status" aria-live="polite"></div>
+      </details>
+      <details>
+        <summary>${labels.setup}</summary>
+        <p>${details.setup}</p>
+        <button id="install">${labels.install}</button>
+        <p>${details.drivers}</p>
+      </details>
+      <details>
+        <summary>${labels.usage}</summary>
+        <p>${details.usage}</p>
+      </details>
+      <p id="notice" role="status"></p>
+    </main>
+    <div id="loading" hidden role="status"><span id="loading-label">${text.working}</span></div>
+    <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>
+    <script nonce="${nonce}" src="${script}"></script>
+  </body>
+</html>`;
 }

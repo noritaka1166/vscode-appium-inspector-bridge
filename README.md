@@ -65,7 +65,13 @@ On Windows, the extension supports the npm `.cmd` launchers used by standard Nod
 
 To use an existing server, select **Open Running Inspector**. If the server was started without the plugin, stop it at its original source and restart it with `--use-plugins=inspector`. The Inspector UI is always at `/inspector`, even when Appium uses a base path such as `/wd/hub`; configure that real base path in the official Inspector's Server Details.
 
+### Server profiles
+
+Enter a local server URL and choose **Save or Switch Server** to give it a name. Use the same button to select, add or delete profiles. Names and URLs are stored in local VS Code extension state. Switching checks the new endpoint and leaves existing Inspector tabs connected to their original servers.
+
 ### Attach to a running session
+
+Enable **Refresh every 10 seconds** to refresh the list while it is visible. Changing the URL or encountering a discovery error turns off automatic refresh.
 
 Open **Running Sessions** in the sidebar and select **Refresh Sessions**. Choose **Attach** for the target session to open a new Inspector tab. The bridge opens the official Inspector's Attach to Session flow with the target session ID; when an older Inspector version cannot automate that field, the ID remains in the clipboard for manual pasting.
 
@@ -75,7 +81,7 @@ Appium 3 protects the session list behind its `session_discovery` insecure featu
 
 Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists ready Android devices and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
 
-Copy the template and paste it into the official Inspector JSON Representation editor. Add the target application details as needed:
+Choose **Open Inspector for Selected Device** to start Appium Server if needed and open a new tab with the endpoint and capabilities filled in. Device and Attach tabs show the platform and device name when available. Use **Copy JSON** if your plugin does not support prefilling. Review the capabilities and add any target application details before starting the session in Inspector.
 
 - Android: `appium:app`, `appium:appPackage`, and `appium:appActivity`
 - iOS: `appium:app` or `appium:bundleId`

@@ -65,7 +65,13 @@ Windowsの標準的なNode.js環境で使われる npm の `.cmd` ランチャ�
 
 既存サーバーには **Open Running Inspector / 起動済みのInspectorを開く** で接続できます。`/wd/hub` などのbase pathを使う場合もUIは `/inspector` にあります。実際のbase pathは公式InspectorのServer Detailsに設定してください。
 
+### 接続先プロファイル
+
+ローカルのServer URLを入力し、**接続先を保存・切り替え** から名前を付けて保存します。次回からは同じボタンで接続先の選択・追加・削除ができます。名前とURLはVS Codeの拡張機能のローカル設定領域に保存されます。切り替えると接続状態を確認し、開いているタブは元の接続先を維持します。
+
 ### 起動中セッションへのAttach
+
+**10秒ごとに更新** を有効にすると、一覧を表示中のみ自動更新します。接続先の変更や取得エラーで自動更新はオフになります。
 
 サイドバーの **Running Sessions / 起動中セッション** で **Refresh Sessions / セッション一覧を更新** を押し、対象の **Attach** を選びます。新しい公式Inspectorタブが開き、対象セッションIDを使ってAttachを開始します。古いInspectorで入力欄の自動操作に対応できない場合も、セッションIDはクリップボードへコピーされるため、公式Inspectorの **Attach to Session** タブに貼り付けて接続できます。
 
@@ -73,7 +79,9 @@ Appium 3ではセッション一覧の取得に `session_discovery` の有効化
 
 ## 端末とCapabilities
 
-**Devices & Capabilities / 端末・Capabilities** で端末一覧を更新し、端末を選ぶと `platformName`、`appium:automationName`、`appium:udid`、`appium:deviceName` を含むJSONを生成できます。公式InspectorのJSON Representationへ貼り付け、対象アプリに応じて次を追加してください。
+**Devices & Capabilities / 端末・Capabilities** で端末一覧を更新し、端末を選ぶと `platformName`、`appium:automationName`、`appium:udid`、`appium:deviceName` を含むJSONを生成できます。
+
+**選択した端末で Inspector を開く** を押すと、必要に応じてAppium Serverを起動し、端末情報と接続先を入力した新しいタブを開きます。端末選択やAttachで開いたタブには、取得できたOSと端末名が表示されます。自動入力に対応しないプラグインでは **JSONをコピー** を使えます。公式Inspectorで対象アプリに応じて次を追加し、セッションを開始してください。
 
 - Android: `appium:app`、`appium:appPackage`、`appium:appActivity`
 - iOS: `appium:app` または `appium:bundleId`
