@@ -26,10 +26,14 @@ The tests compile TypeScript and include a local HTTP server. Manual testing of 
 
 ## Check changes
 
+GitHub runs CodeQL through default setup and provides secret scanning and push protection. Keep these repository settings enabled. Dependency Review checks new PR dependencies. It and npm audit fail on high or critical findings, including development dependencies. Review lower-severity findings in the audit log. The security suite also runs as part of the full test suite.
+
 Run the same checks as [CI](.github/workflows/ci.yml):
 
 ```sh
 npm run check
+npm audit --include=dev --audit-level=high
+npm run test:security
 npm run package
 npm run test:integration
 ```
@@ -85,10 +89,14 @@ npm test
 
 ### 変更を検証する
 
+GitHubのリポジトリ設定でCodeQLのデフォルトセットアップ、Secret Scanning、プッシュ保護を有効にしています。Dependency ReviewはPRで追加した依存関係を、npm auditはロックファイル全体を確認します。開発用依存関係も含め、高・重大で失敗します。中以下も監査ログで確認してください。セキュリティ回帰テストは通常のテストにも含まれます。
+
 [CI](.github/workflows/ci.yml) と同じチェックを実行します。
 
 ```sh
 npm run check
+npm audit --include=dev --audit-level=high
+npm run test:security
 npm run package
 npm run test:integration
 ```
