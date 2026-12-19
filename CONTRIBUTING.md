@@ -30,13 +30,11 @@ Run the same checks as [CI](.github/workflows/ci.yml):
 
 ```sh
 npm run check
-npm run check:l10n
-npm test
-npm run test:integration
 npm run package
+npm run test:integration
 ```
 
-`check` runs Biome; `check:l10n` validates translation keys and runtime message placeholders. The unit tests compile the extension. The integration tests launch VS Code using an isolated temporary profile and workspace; they download stable VS Code on first use unless `VSCODE_EXECUTABLE_PATH` points to an existing executable. On headless Linux, run `xvfb-run -a npm run test:integration`. Packaging creates a local VSIX.
+`check` runs Biome. Packaging runs `check:l10n` to validate translation keys and runtime message placeholders, then runs the unit tests, which compile the extension. It creates a local VSIX only if both checks succeed. The integration tests launch VS Code using an isolated temporary profile and workspace; they download stable VS Code on first use unless `VSCODE_EXECUTABLE_PATH` points to an existing executable. On headless Linux, run `xvfb-run -a npm run test:integration`.
 
 The integration tests open a local debugging port and a temporary HTTP server to verify the sidebar and its connection status updates. They do not require Appium or a device.
 
@@ -89,13 +87,11 @@ npm test
 
 ```sh
 npm run check
-npm run check:l10n
-npm test
-npm run test:integration
 npm run package
+npm run test:integration
 ```
 
-`check` は Biome、`check:l10n` は翻訳キーと実行時メッセージの差し込み値を確認します。単体テストは拡張機能をコンパイルしてから実行します。統合テストは一時的な専用プロファイルとワークスペースで VS Code を起動します。初回は安定版 VS Code をダウンロードしますが、`VSCODE_EXECUTABLE_PATH` に既存の実行ファイルを指定することもできます。画面のない Linux では `xvfb-run -a npm run test:integration` を実行してください。パッケージ作成ではローカルに VSIX が生成されます。
+`check` は Biome を実行します。パッケージ作成時は `check:l10n` で翻訳キーと実行時メッセージの差し込み値を確認し、拡張機能をコンパイルして単体テストを実行します。両方が成功するとローカルに VSIX が生成されます。統合テストは一時的な専用プロファイルとワークスペースで VS Code を起動します。初回は安定版 VS Code をダウンロードしますが、`VSCODE_EXECUTABLE_PATH` に既存の実行ファイルを指定することもできます。画面のない Linux では `xvfb-run -a npm run test:integration` を実行してください。
 
 統合テストはローカルのデバッグポートと一時的な HTTP サーバーを使い、サイドバーと接続状態の表示更新を確認します。Appium や実機は不要です。
 

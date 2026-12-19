@@ -29,13 +29,11 @@ jobs:
 
       - run: npm ci --ignore-scripts
       - run: npm run check
-      - run: npm run check:l10n
-      - run: npm test
+      - name: Validate and package VSIX
+        run: npm run package
       - name: Run VS Code integration tests
         timeout-minutes: 10
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a npm run test:integration' || 'npm run test:integration' }}
-      - name: Package VSIX
-        run: npm run package
 
       - name: Save release package
         if: github.ref_type == 'tag' && runner.os == 'Linux'

@@ -133,7 +133,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "check": "biome check .",
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run check:l10n && npm test",
     "package": "npx @vscode/vsce package"
   },
   "devDependencies": {
