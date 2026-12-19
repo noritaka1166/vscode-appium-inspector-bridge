@@ -141,7 +141,7 @@
     "@babel/parser": "^8.1.9",
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^24.13.6",
-    "@types/vscode": "^1.96.0",
+    "@types/vscode": "^1.150.0",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "playwright-core": "^1.66.1",
