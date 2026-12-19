@@ -120,6 +120,24 @@
       : window.getSelection()?.toString();
     if (text) writeText(text).catch((error) => notify('error', error.message));
   }
+  function paste(text) {
+    if (!field?.isConnected || field.disabled || field.readOnly) {
+      notify('error', messages.pasteHint);
+      return;
+    }
+    field.focus();
+    const start = field.selectionStart ?? field.value.length,
+      end = field.selectionEnd ?? start;
+    const value = field.value.slice(0, start) + text + field.value.slice(end);
+    // Call the native setter so React's controlled TextArea sees a genuine value change.
+    const prototype =
+      field instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(field, value);
+    field.setSelectionRange(start + text.length, start + text.length);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   window.addEventListener('message', (event) => {
     if (
       event.source !== parent ||
@@ -157,25 +175,6 @@
     }
     if (event.data.type !== 'pasteText' || typeof event.data.text !== 'string')
       return;
-    if (!field?.isConnected || field.disabled || field.readOnly) {
-      notify('error', messages.pasteHint);
-      return;
-    }
-    field.focus();
-    const start = field.selectionStart ?? field.value.length,
-      end = field.selectionEnd ?? start;
-    const value =
-      field.value.slice(0, start) + event.data.text + field.value.slice(end);
-    // Call the native setter so React's controlled TextArea sees a genuine value change.
-    const prototype =
-      field instanceof HTMLTextAreaElement
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(field, value);
-    field.setSelectionRange(
-      start + event.data.text.length,
-      start + event.data.text.length,
-    );
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+    paste(event.data.text);
   });
 })();

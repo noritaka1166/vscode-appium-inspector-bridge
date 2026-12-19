@@ -64,12 +64,13 @@ export async function chooseServerProfile(
     await window.showInputBox({
       title: t('接続先の名前', 'Server Profile Name'),
       prompt: url,
-      validateInput: (input) =>
-        !input.trim()
-          ? t('名前を入力してください。', 'Enter a name.')
-          : profiles.some((item) => item.name === input.trim())
-            ? t('この名前は使用中です。', 'This name is already in use.')
-            : undefined,
+      validateInput: (input) => {
+        const name = input.trim();
+        if (!name) return t('名前を入力してください。', 'Enter a name.');
+        if (profiles.some((item) => item.name === name))
+          return t('この名前は使用中です。', 'This name is already in use.');
+        return undefined;
+      },
     })
   )?.trim();
   if (!name) return;

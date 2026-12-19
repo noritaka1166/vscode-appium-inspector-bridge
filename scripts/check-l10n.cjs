@@ -2,8 +2,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require('@babel/parser');
 
+function comparePlaceholders(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 function placeholders(text) {
-  return (text.match(/\{\d+\}|\$\{[^}]+\}/g) ?? []).sort();
+  return (text.match(/\{\d+\}|\$\{[^}]+\}/g) ?? []).sort(comparePlaceholders);
 }
 
 function compareValues(label, first, second, errors) {
@@ -11,6 +16,22 @@ function compareValues(label, first, second, errors) {
     errors.push(
       `${label}: placeholders differ: ${JSON.stringify(first)} / ${JSON.stringify(second)}`,
     );
+  }
+}
+
+function checkEntries(file, entries, references, errors) {
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)) {
+    errors.push(`${file}: expected a JSON object`);
+    return;
+  }
+  for (const key of references) {
+    if (!Object.hasOwn(entries, key))
+      errors.push(`${file}: missing key "${key}"`);
+  }
+  for (const [key, value] of Object.entries(entries)) {
+    if (!references.has(key)) errors.push(`${file}: unexpected key "${key}"`);
+    if (typeof value !== 'string' || !value.trim())
+      errors.push(`${file}: empty or invalid value for "${key}"`);
   }
 }
 
@@ -25,24 +46,8 @@ function checkManifest(manifest, english, japanese) {
     }
   }
   visit(manifest);
-  for (const [file, entries] of [
-    ['package.nls.json', english],
-    ['package.nls.ja.json', japanese],
-  ]) {
-    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) {
-      errors.push(`${file}: expected a JSON object`);
-      continue;
-    }
-    for (const key of references) {
-      if (!Object.hasOwn(entries, key))
-        errors.push(`${file}: missing key "${key}"`);
-    }
-    for (const [key, value] of Object.entries(entries)) {
-      if (!references.has(key)) errors.push(`${file}: unexpected key "${key}"`);
-      if (typeof value !== 'string' || !value.trim())
-        errors.push(`${file}: empty or invalid value for "${key}"`);
-    }
-  }
+  checkEntries('package.nls.json', english, references, errors);
+  checkEntries('package.nls.ja.json', japanese, references, errors);
   if (english && japanese) {
     for (const key of references) {
       if (
@@ -88,10 +93,27 @@ function messageParts(node, source) {
         ...node.expressions.map(
           (expression) => `\${${expressionKey(expression, source)}}`,
         ),
-      ].sort(),
+      ].sort(comparePlaceholders),
     };
   }
   return undefined;
+}
+
+function checkMessage(node, source, filename, errors) {
+  const label = `${filename}:${node.loc.start.line}`;
+  if (node.arguments.length !== 2) {
+    errors.push(`${label}: expected Japanese and English messages`);
+  } else {
+    const first = messageParts(node.arguments[0], source);
+    const second = messageParts(node.arguments[1], source);
+    if (!first || !second)
+      errors.push(`${label}: messages must be string or template literals`);
+    else {
+      if (!first.text.trim() || !second.text.trim())
+        errors.push(`${label}: messages must not be empty`);
+      compareValues(label, first.substitutions, second.substitutions, errors);
+    }
+  }
 }
 
 function checkSource(source, filename) {
@@ -119,25 +141,7 @@ function checkSource(source, filename) {
       node.callee.type === 'Identifier' &&
       names.has(node.callee.name)
     ) {
-      const label = `${filename}:${node.loc.start.line}`;
-      if (node.arguments.length !== 2) {
-        errors.push(`${label}: expected Japanese and English messages`);
-      } else {
-        const first = messageParts(node.arguments[0], source);
-        const second = messageParts(node.arguments[1], source);
-        if (!first || !second)
-          errors.push(`${label}: messages must be string or template literals`);
-        else {
-          if (!first.text.trim() || !second.text.trim())
-            errors.push(`${label}: messages must not be empty`);
-          compareValues(
-            label,
-            first.substitutions,
-            second.substitutions,
-            errors,
-          );
-        }
-      }
+      checkMessage(node, source, filename, errors);
     }
     for (const [key, child] of Object.entries(node)) {
       if (key === 'loc' || key === 'tokens' || key === 'comments') continue;
@@ -149,8 +153,11 @@ function checkSource(source, filename) {
   return errors;
 }
 
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
 function main() {
-  const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
   const errors = checkManifest(
     readJson('package.json'),
     readJson('package.nls.json'),

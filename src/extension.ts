@@ -153,20 +153,22 @@ function storagePolicy() {
 
 function showStorageState(): void {
   const { temporary, capabilities } = storagePolicy();
-  const text = temporary
-    ? t(
-        '一時利用中です。Inspector設定の読み込み・保存は行いません。',
-        'Temporary mode. Inspector settings are not loaded or saved.',
-      )
-    : capabilities
-      ? t(
-          '接続先ごとにInspector設定とCapabilitiesを保存します。',
-          'Inspector settings and capabilities are saved per URL.',
-        )
-      : t(
-          'Capabilitiesを除くInspector設定を保存します。',
-          'Inspector settings are saved except for capabilities.',
-        );
+  let text: string;
+  if (temporary)
+    text = t(
+      '一時利用中です。Inspector設定の読み込み・保存は行いません。',
+      'Temporary mode. Inspector settings are not loaded or saved.',
+    );
+  else if (capabilities)
+    text = t(
+      '接続先ごとにInspector設定とCapabilitiesを保存します。',
+      'Inspector settings and capabilities are saved per URL.',
+    );
+  else
+    text = t(
+      'Capabilitiesを除くInspector設定を保存します。',
+      'Inspector settings are saved except for capabilities.',
+    );
   post({ type: 'storageState', text });
 }
 
@@ -233,8 +235,8 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   settings = new InspectorSettingsStore(
     context.secrets ?? {
-      get: async () => undefined,
-      store: async () => {},
+      get: () => Promise.resolve(undefined),
+      store: () => Promise.resolve(),
     },
   );
   appiumServer = new AppiumServerController(
@@ -871,7 +873,7 @@ async function inspectEnvironment(): Promise<EnvironmentReport> {
         ),
   );
   environmentReport = await checkEnvironment(
-    createAppiumRunner(async () => runtime),
+    createAppiumRunner(() => Promise.resolve(runtime)),
   );
   post({ type: 'environment', report: environmentReport });
   for (const item of environmentReport.items)

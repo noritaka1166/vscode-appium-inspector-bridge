@@ -16,6 +16,27 @@ async function listen(server) {
   return server.address().port;
 }
 
+async function findSidebar(browser, deadline, signal) {
+  while (Date.now() < deadline) {
+    signal.throwIfAborted();
+    const frames = browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .flatMap((page) => page.frames());
+    for (const frame of frames) {
+      if (
+        await frame
+          .locator('#server-url')
+          .count()
+          .catch(() => 0)
+      )
+        return frame;
+    }
+    await delay(200, undefined, { signal });
+  }
+  throw new Error('Sidebar webview was not rendered');
+}
+
 async function verifySidebar(port, readyFile, serverUrl, signal) {
   const deadline = Date.now() + 60000;
   while (!fs.existsSync(readyFile)) {
@@ -37,27 +58,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
   if (!browser)
     throw new Error('Could not connect to VS Code browser debugging');
   try {
-    let frame;
-    while (!frame && Date.now() < deadline) {
-      signal.throwIfAborted();
-      for (const context of browser.contexts()) {
-        for (const page of context.pages()) {
-          for (const candidate of page.frames()) {
-            if (
-              await candidate
-                .locator('#server-url')
-                .count()
-                .catch(() => 0)
-            ) {
-              frame = candidate;
-              break;
-            }
-          }
-        }
-      }
-      if (!frame) await delay(200, undefined, { signal });
-    }
-    if (!frame) throw new Error('Sidebar webview was not rendered');
+    const frame = await findSidebar(browser, deadline, signal);
     const input = frame.locator('#server-url');
     await frame.waitForFunction(
       () => document.querySelector('#copy-caps')?.hidden === true,
@@ -107,10 +108,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       null,
       { timeout: 10000 },
     );
-    assert.match(
-      await state.innerText(),
-      new RegExp(serverUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-    );
+    assert.ok((await state.innerText()).includes(serverUrl));
     await frame.locator('#profiles').click();
     const picker = frame
       .page()

@@ -136,14 +136,11 @@ export class InspectorPanelManager implements vscode.Disposable {
       'Could not connect to Appium Server.',
     );
     const display = device ? `${device.platform} · ${device.name}` : label;
+    const temporaryLabel = language === 'ja' ? '一時利用' : 'Temporary';
     const panel = this.dependencies.vscode.window.createWebviewPanel(
       'appiumInspectorBridge.official',
       [
-        policy.temporary
-          ? language === 'ja'
-            ? '一時利用'
-            : 'Temporary'
-          : undefined,
+        policy.temporary ? temporaryLabel : undefined,
         display,
         'Appium Inspector Bridge',
         upstream.host,
@@ -178,9 +175,8 @@ export class InspectorPanelManager implements vscode.Disposable {
       if (message.type === 'attachResult') {
         if (
           !pendingAttach ||
-          !['manual', 'prepared', 'attached'].some(
-            (result) => result === message.text,
-          )
+          typeof message.text !== 'string' ||
+          !['manual', 'prepared', 'attached'].includes(message.text)
         )
           return;
         const sessionId = pendingAttach;
