@@ -6,7 +6,7 @@
 [![Marketplace 評価](https://vsmarketplacebadges.dev/rating/noritaka1166.appium-inspector-bridge.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.appium-inspector-bridge&ssr=false#review-details)
 [![ライセンス](https://img.shields.io/github/license/noritaka1166/vscode-appium-inspector-bridge)](LICENSE)
 
-[English README](README.md)
+[Marketplace からインストール](https://marketplace.visualstudio.com/items?itemName=noritaka1166.appium-inspector-bridge) · [English README](README.md) · [変更履歴](CHANGELOG.md) · [Issue を報告](https://github.com/noritaka1166/vscode-appium-inspector-bridge/issues)
 
 公式 Appium Inspector プラグインのWeb UIを、VS Codeのエディタータブ内で利用する非公式拡張です。独自のInspector実装ではなく、公式UIをそのまま利用します。
 
