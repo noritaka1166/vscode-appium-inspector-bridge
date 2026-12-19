@@ -125,6 +125,7 @@
   },
   "scripts": {
     "test": "npm run compile && node --test tests/*.test.cjs",
+    "test:coverage": "npm run compile && node --enable-source-maps --test --experimental-test-coverage tests/*.test.cjs",
     "test:integration": "npm run compile && node tests/integration/run.cjs",
     "check:l10n": "node scripts/check-l10n.cjs",
     "compile": "tsc -p ./",
