@@ -53,6 +53,17 @@
   "extensionKind": [
     "ui"
   ],
+  "files": [
+    "out/*.js",
+    "out/*.js.map",
+    "media/**",
+    "README*.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md",
+    "SUPPORT.md",
+    "package.nls*.json"
+  ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
