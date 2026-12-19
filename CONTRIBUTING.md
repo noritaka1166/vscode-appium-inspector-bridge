@@ -38,6 +38,8 @@ npm run package
 
 `check` runs Biome; `check:l10n` validates translation keys and runtime message placeholders. The unit tests compile the extension. The integration tests launch VS Code using an isolated temporary profile and workspace; they download stable VS Code on first use unless `VSCODE_EXECUTABLE_PATH` points to an existing executable. On headless Linux, run `xvfb-run -a npm run test:integration`. Packaging creates a local VSIX.
 
+The integration tests open a local debugging port and a temporary HTTP server to verify the sidebar and its connection status updates. They do not require Appium or a device.
+
 CI runs on Ubuntu, Windows, and macOS. Add or update tests for behavior changes. Keep `package.nls.json` and `package.nls.ja.json` in sync, and update both [README.md](README.md) and [README.ja.md](README.ja.md) for user-facing changes. Do not commit generated `out/`, `.vscode-test/`, or VSIX files.
 
 ## Open a pull request
@@ -94,6 +96,8 @@ npm run package
 ```
 
 `check` は Biome、`check:l10n` は翻訳キーと実行時メッセージの差し込み値を確認します。単体テストは拡張機能をコンパイルしてから実行します。統合テストは一時的な専用プロファイルとワークスペースで VS Code を起動します。初回は安定版 VS Code をダウンロードしますが、`VSCODE_EXECUTABLE_PATH` に既存の実行ファイルを指定することもできます。画面のない Linux では `xvfb-run -a npm run test:integration` を実行してください。パッケージ作成ではローカルに VSIX が生成されます。
+
+統合テストはローカルのデバッグポートと一時的な HTTP サーバーを使い、サイドバーと接続状態の表示更新を確認します。Appium や実機は不要です。
 
 CI は Ubuntu、Windows、macOS で実行します。動作を変更する場合はテストを追加・更新してください。`package.nls.json` と `package.nls.ja.json` を同期し、利用者に影響する変更は [README.md](README.md) と [README.ja.md](README.ja.md) の両方に反映してください。生成された `out/`、`.vscode-test/`、VSIX はコミットしないでください。
 

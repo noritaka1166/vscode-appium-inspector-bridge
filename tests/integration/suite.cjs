@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
 const vscode = require('vscode');
 const manifest = require('../../package.json');
 
@@ -19,6 +20,22 @@ async function run() {
   assert.ok(commands.has('appiumInspectorBridge.sidebar.focus'));
   await vscode.commands.executeCommand('appiumInspectorBridge.sidebar.focus');
   console.log('PASS sidebar activation and command registration');
+
+  await fs.writeFile(process.env.AIB_TEST_READY, 'ready');
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    try {
+      const result = JSON.parse(
+        await fs.readFile(process.env.AIB_TEST_RESULT, 'utf8'),
+      );
+      assert.ok(result.success, result.error);
+      return;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  assert.fail('Timed out waiting for sidebar UI verification');
 }
 
 module.exports = { run };
