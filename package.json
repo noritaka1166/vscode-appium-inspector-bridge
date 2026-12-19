@@ -124,7 +124,7 @@
     "package": "npx @vscode/vsce package"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
+    "@biomejs/biome": "^2.6.11",
     "@types/node": "^24.13.6",
     "@types/vscode": "^1.96.0",
     "@vscode/vsce": "^4.0.0",

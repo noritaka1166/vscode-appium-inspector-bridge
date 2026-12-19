@@ -16,9 +16,7 @@ export interface AppiumRuntime {
 }
 
 type RemediationAction =
-  | 'installAppium'
-  | 'installOfficial'
-  | 'showDriverGuide';
+  'installAppium' | 'installOfficial' | 'showDriverGuide';
 
 interface CheckItem {
   name: string;
