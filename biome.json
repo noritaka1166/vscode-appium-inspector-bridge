@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**/*.ts", "media/**/*.js", "tests/**/*.cjs"]
+    "includes": [
+      "src/**/*.ts",
+      "media/**/*.js",
+      "tests/**/*.cjs",
+      "scripts/**/*.cjs"
+    ]
   },
   "formatter": {
     "enabled": true,

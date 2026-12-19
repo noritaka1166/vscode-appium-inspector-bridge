@@ -29,6 +29,7 @@ jobs:
 
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - run: npm run check:l10n
       - run: npm test
       - name: Run VS Code integration tests
         timeout-minutes: 10

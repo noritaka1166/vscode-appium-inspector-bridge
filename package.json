@@ -115,6 +115,7 @@
   "scripts": {
     "test": "npm run compile && node --test tests/*.test.cjs",
     "test:integration": "npm run compile && node tests/integration/run.cjs",
+    "check:l10n": "node scripts/check-l10n.cjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "biome lint .",
@@ -125,6 +126,7 @@
     "package": "npx @vscode/vsce package"
   },
   "devDependencies": {
+    "@babel/parser": "^8.1.9",
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^24.13.6",
     "@types/vscode": "^1.96.0",
