@@ -114,6 +114,7 @@
   },
   "scripts": {
     "test": "npm run compile && node --test tests/*.test.cjs",
+    "test:integration": "npm run compile && node tests/integration/run.cjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "biome lint .",
@@ -127,6 +128,7 @@
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^24.13.6",
     "@types/vscode": "^1.96.0",
+    "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "typescript": "^7.1.2"
   }
