@@ -8,7 +8,6 @@ const {
   rm,
   writeFile,
 } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const {
   checkEnvironment,
@@ -119,7 +118,8 @@ test('Windows .cmd launchers use cmd.exe without enabling a shell', () => {
 });
 
 test('workspace-local Appium launchers are discovered before PATH fallback', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'appium-inspector-bridge-'));
+  // The resolver checks every ancestor. Shared /tmp is writable by other users.
+  const workspace = await mkdtemp(join(__dirname, '.appium-workspace-'));
   try {
     const bin = join(workspace, 'node_modules', '.bin');
     await mkdir(bin, { recursive: true });
@@ -137,6 +137,13 @@ test('workspace-local Appium launchers are discovered before PATH fallback', asy
       await resolveWorkspaceAppiumExecutable(workspace, undefined, 'win32'),
       await realpath(appiumCmd),
     );
+    if (process.platform !== 'win32') {
+      await chmod(bin, 0o777);
+      assert.equal(
+        await resolveWorkspaceAppiumExecutable(workspace),
+        undefined,
+      );
+    }
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
