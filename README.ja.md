@@ -94,6 +94,8 @@ Androidは `adb devices -l`、iOSシミュレーターはmacOSの `xcrun simctl`
 
 ## 保存と注意点
 
+拡張機能の出力パネルでは、検出したパスワード、アクセストークン、APIキー、Authorizationヘッダーの値、セッションID、端末のUDIDを `[REDACTED]` に置き換えます。項目名のない値や独自形式のログは検出できないことがあります。Issueに貼り付ける前に内容を確認してください。Appium自体が保存するログファイルは対象外です。
+
 公式Inspectorの **Save As** で保存したCapability Sets、設定、保存済みジェスチャーは、Server URLごとにVS Code SecretStorageへ保存されます。未保存の編集内容や実行中セッションは復元されません。
 
 Server停止時には確認ダイアログを表示します。

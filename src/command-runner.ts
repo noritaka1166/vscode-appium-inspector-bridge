@@ -1,5 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { commandInvocation } from './environment';
+import { forwardProcessLogs } from './log-redaction';
 
 type Output = { append(data: string): void };
 
@@ -36,8 +37,7 @@ export async function runLoggedCommand(
       reject(startFailure ? startFailure(reason) : reason);
       return;
     }
-    child.stdout.on('data', (data) => output.append(data.toString()));
-    child.stderr.on('data', (data) => output.append(data.toString()));
+    forwardProcessLogs(child, output);
     child.once('error', (error) =>
       reject(startFailure ? startFailure(error) : error),
     );

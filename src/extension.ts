@@ -31,13 +31,17 @@ import {
 } from './inspector-panel-manager';
 import { startInspectorProxy } from './inspector-proxy';
 import { LauncherController } from './launcher-controller';
+import { redactLogLine } from './log-redaction';
 import { inspectorUrl, launcherHtml, officialHtml } from './official';
 import { chooseServerProfile } from './server-profiles';
 import { listRunningSessions, type SessionReport } from './sessions';
 import { InspectorSettingsStore } from './settings';
 import { type LauncherMessage, parseLauncherMessage } from './webview-protocol';
 
-let output: vscode.OutputChannel;
+let output: Pick<
+  vscode.OutputChannel,
+  'show' | 'append' | 'appendLine' | 'dispose'
+>;
 const views = new Set<vscode.Webview>();
 let officialServer = 'http://127.0.0.1:4723';
 let extensionUri: vscode.Uri;
@@ -87,7 +91,14 @@ export function activate(context: vscode.ExtensionContext): void {
   displayLanguage = vscode.env?.language ?? 'ja';
   setLanguage(displayLanguage);
   extensionUri = context.extensionUri;
-  output = vscode.window.createOutputChannel('Appium Inspector Bridge');
+  const channel = vscode.window.createOutputChannel('Appium Inspector Bridge');
+  output = {
+    append: (text) => channel.append(text),
+    appendLine: (text) =>
+      channel.appendLine(text.split('\n').map(redactLogLine).join('\n')),
+    show: () => channel.show(true),
+    dispose: () => channel.dispose(),
+  };
   settings = new InspectorSettingsStore(
     context.secrets ?? {
       get: async () => undefined,

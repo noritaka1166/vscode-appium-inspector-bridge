@@ -6,6 +6,7 @@ import {
   resolveAppiumExecutable,
 } from './environment';
 import { t } from './i18n';
+import { forwardProcessLogs } from './log-redaction';
 
 type Post = (message: unknown) => void;
 type Output = { append(data: string): void; appendLine(data: string): void };
@@ -103,8 +104,7 @@ export class AppiumServerController {
     });
     this.process = child;
     this.managedUrl = serverUrl;
-    child.stdout.on('data', (data) => this.output.append(data.toString()));
-    child.stderr.on('data', (data) => this.output.append(data.toString()));
+    forwardProcessLogs(child, this.output);
     child.on('error', (error: Error & { code?: string }) => {
       if (this.process !== child) return;
       this.process = undefined;

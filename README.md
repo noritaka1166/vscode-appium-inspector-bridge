@@ -94,6 +94,8 @@ Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK
 
 ## Settings and safety
 
+The extension replaces recognized passwords, access tokens, API keys, Authorization values, session IDs and device UDIDs with `[REDACTED]` in its Output channel. Unlabeled values or custom formats may remain. Review logs before sharing them in an issue. This does not change files written by Appium itself.
+
 The official Inspector's saved capability sets, preferences, saved gestures, and server details are saved per Server URL in VS Code SecretStorage. Save capability sets with **Save As** in the official UI, then select them from **Saved Capability Sets** later. Unsaved edits and active sessions are not restored.
 
 Stopping a server requires confirmation. The connection monitor only checks server reachability and does not guarantee device or session health.

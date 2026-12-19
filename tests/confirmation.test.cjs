@@ -39,6 +39,7 @@ function host(
       return true;
     },
   });
+  const logs = [];
   const view = () => ({
     asWebviewUri: (x) => x,
     cspSource: 'test:',
@@ -80,7 +81,10 @@ function host(
       }),
     },
     window: {
-      createOutputChannel: () => ({ appendLine() {} }),
+      createOutputChannel: () => ({
+        appendLine: (text) => logs.push(text),
+        append: (text) => logs.push(text),
+      }),
       registerWebviewViewProvider: (_, p) => {
         provider = p;
       },
@@ -174,6 +178,8 @@ function host(
   provider.resolveWebviewView({ webview: sidebar, onDidDispose() {} });
   return {
     events,
+    logs,
+    child,
     dialogs,
     clipboard,
     reads: () => reads,
@@ -372,4 +378,16 @@ test('only a confirmed manual Attach fallback can copy the original ID once', as
     );
     assert.deepEqual(h.clipboard, result === 'manual' ? ['phone'] : []);
   }
+});
+
+test('managed Appium masks both streams before writing to the output channel', async () => {
+  const h = host();
+  await h.start();
+  h.child.stdout.emit('data', '[HTTP] GET /session/secret/source 200\n');
+  h.child.stderr.emit('data', 'appium:ud');
+  h.child.stderr.emit('data', 'id=secret\n');
+  const logs = h.logs.join('');
+  assert.ok(!logs.includes('secret'));
+  assert.ok(logs.includes('GET /session/[REDACTED]/source 200'));
+  assert.ok(logs.includes('appium:udid=[REDACTED]'));
 });
