@@ -1,4 +1,5 @@
 {
+  "configuration.clipboard.enabled": "Allow the extension to use the clipboard for Inspector, session IDs, capabilities and driver commands.",
   "extension.displayName": "Appium Inspector Bridge",
   "extension.description": "Unofficial VS Code bridge for the official Appium Inspector—inspect Android and iOS sessions, start local Appium, and build capabilities.",
   "viewsContainer.title": "Appium Inspector Bridge",

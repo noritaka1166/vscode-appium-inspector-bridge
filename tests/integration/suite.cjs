@@ -21,6 +21,13 @@ async function run() {
   await vscode.commands.executeCommand('appiumInspectorBridge.sidebar.focus');
   console.log('PASS sidebar activation and command registration');
 
+  const config = vscode.workspace.getConfiguration('appiumInspectorBridge');
+  assert.equal(config.get('clipboard.enabled'), true);
+  await config.update(
+    'clipboard.enabled',
+    false,
+    vscode.ConfigurationTarget.Global,
+  );
   await fs.writeFile(process.env.AIB_TEST_READY, 'ready');
   const deadline = Date.now() + 90000;
   while (Date.now() < deadline) {

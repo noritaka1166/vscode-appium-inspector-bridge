@@ -10,7 +10,11 @@ function host(
     sessions: [{ id: 'phone' }],
   }),
 ) {
-  const clipboard = [];
+  const clipboard = [],
+    commands = new Map();
+  let enabled = true,
+    change,
+    reads = 0;
   let provider,
     panel,
     dispose,
@@ -47,9 +51,27 @@ function host(
     },
   });
   const vscode = {
-    env: { clipboard: { writeText: async (text) => clipboard.push(text) } },
-    workspace: { isTrusted: true },
-    commands: { registerCommand() {} },
+    env: {
+      clipboard: {
+        readText: async () => {
+          reads++;
+          return 'sample';
+        },
+        writeText: async (text) => clipboard.push(text),
+      },
+    },
+    workspace: {
+      getConfiguration: () => ({ get: () => enabled }),
+      onDidChangeConfiguration(cb) {
+        change = cb;
+      },
+      isTrusted: true,
+    },
+    commands: {
+      registerCommand(name, cb) {
+        commands.set(name, cb);
+      },
+    },
     ViewColumn: { One: 1, Beside: 2 },
     Uri: {
       joinPath: (...parts) => ({
@@ -154,6 +176,12 @@ function host(
     events,
     dialogs,
     clipboard,
+    reads: () => reads,
+    command: (name) => commands.get(`appiumInspectorBridge.${name}`)(),
+    setEnabled: (value) => {
+      enabled = value;
+      change({ affectsConfiguration: () => true });
+    },
     send: (message) => sidebar.receive(message),
     requests,
     kills: () => kills,
@@ -226,7 +254,7 @@ test('opening an Inspector again creates an independent editor tab', async () =>
   assert.match(h.panels()[1].title, /Appium Inspector Bridge/);
 });
 
-test('attach requires a current session on the selected server before copying its ID', async () => {
+test('attach requires a current session on the selected server without copying its ID', async () => {
   const h = host();
   const serverUrl = 'http://127.0.0.1:4723';
   const other = 'http://127.0.0.1:4725';
@@ -242,7 +270,7 @@ test('attach requires a current session on the selected server before copying it
   assert.equal(h.panels().length, 1);
   await h.send({ type: 'watchServer', serverUrl: other });
   await h.send(attach);
-  assert.deepEqual(h.clipboard, ['phone']);
+  assert.deepEqual(h.clipboard, []);
   assert.equal(h.panels().length, 1);
 });
 
@@ -281,4 +309,67 @@ test('session polling leaves the launcher interactive and stops on failure', asy
   await h.send({ type: 'pollSessions', serverUrl: 'http://localhost:4723' });
   assert.ok(h.events.some((e) => e.type === 'sessionsFailed'));
   assert.ok(!h.events.some((e) => e.type === 'loading' && e.active));
+});
+
+test('only an explicit VS Code paste command can read the clipboard', async () => {
+  const h = host();
+  await h.open();
+  const webview = h.panels()[0].webview;
+  await webview.receive({ bridge: 'token', type: 'paste' });
+  assert.equal(h.reads(), 0);
+  await h.command('paste');
+  assert.equal(h.reads(), 1);
+  assert.ok(
+    h.events.some((e) => e.type === 'pasteText' && e.text === 'sample'),
+  );
+  h.setEnabled(false);
+  await h.command('paste');
+  await webview.receive({
+    bridge: 'token',
+    type: 'copyText',
+    id: 1,
+    text: 'disabled',
+  });
+  assert.equal(h.reads(), 1);
+  assert.deepEqual(h.clipboard, []);
+  assert.ok(h.events.some((e) => e.type === 'copyResult' && e.error));
+  await h.send({ type: 'listDevices' });
+  await h.send({ type: 'copyCapabilities', deviceId: 'ios-1' });
+  assert.deepEqual(h.clipboard, []);
+});
+
+test('only a confirmed manual Attach fallback can copy the original ID once', async () => {
+  for (const result of [
+    'attached',
+    'prepared',
+    'manual',
+    'cancel',
+    'disabled',
+    'disableDuringPrompt',
+  ]) {
+    const h = host();
+    const serverUrl = 'http://127.0.0.1:4723';
+    await h.send({ type: 'listSessions', serverUrl });
+    await h.send({ type: 'attachSession', sessionId: 'phone', serverUrl });
+    if (result === 'disabled') h.setEnabled(false);
+    h.choose(async (_, copy) => {
+      if (result === 'disableDuringPrompt') h.setEnabled(false);
+      return result === 'cancel' ? undefined : copy;
+    });
+    const webview = h.panels()[0].webview;
+    const notify = (text) =>
+      webview.receive({
+        bridge: 'token',
+        type: 'attachResult',
+        text,
+        sessionId: 'wrong',
+      });
+    await notify(['attached', 'prepared'].includes(result) ? result : 'manual');
+    await notify('manual');
+    assert.equal(
+      h.dialogs.length,
+      ['attached', 'prepared', 'disabled'].includes(result) ? 0 : 1,
+    );
+    assert.deepEqual(h.clipboard, result === 'manual' ? ['phone'] : []);
+  }
 });

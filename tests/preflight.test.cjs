@@ -26,7 +26,11 @@ function setup({ trusted = true, reachable = false, canStart = false } = {}) {
         },
       },
     },
-    workspace: { isTrusted: trusted },
+    workspace: {
+      getConfiguration: () => ({ get: () => true }),
+      onDidChangeConfiguration() {},
+      isTrusted: trusted,
+    },
     window: {
       createOutputChannel: () => ({
         appendLine() {},

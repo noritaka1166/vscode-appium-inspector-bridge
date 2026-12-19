@@ -239,6 +239,9 @@ function showNotice(data) {
 }
 
 const messageHandlers = {
+  clipboardState: ({ enabled }) => {
+    $('copy-caps').hidden = !enabled;
+  },
   devices: showDevices,
   profileSelected: ({ serverUrl }) => {
     resetSessions();

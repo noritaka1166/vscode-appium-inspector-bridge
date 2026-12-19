@@ -40,7 +40,8 @@ export interface InspectorPanelDependencies {
   startProxy: typeof startInspectorProxy;
   createHtml: typeof officialHtml;
   post: Post;
-  onAttachResult: (result: unknown) => void;
+  onAttachResult: (result: unknown, sessionId: string) => Promise<void>;
+  clipboardEnabled: () => boolean;
   onInvalidSettings: () => void;
   onClipboardError: () => void;
   onWebviewWarning: (text: string) => void;
@@ -143,6 +144,7 @@ export class InspectorPanelManager implements vscode.Disposable {
       },
     );
     this.panels.set(panel, { relay, serverUrl: normalizedServerUrl });
+    let pendingAttach = attachSessionId;
     panel.webview.onDidReceiveMessage(async (message: InspectorMessage) => {
       if (message?.bridge !== relay.token) return;
       if (message.type === 'saveSettings') {
@@ -154,7 +156,16 @@ export class InspectorPanelManager implements vscode.Disposable {
         return;
       }
       if (message.type === 'attachResult') {
-        this.dependencies.onAttachResult(message.text);
+        if (
+          !pendingAttach ||
+          !['manual', 'prepared', 'attached'].some(
+            (result) => result === message.text,
+          )
+        )
+          return;
+        const sessionId = pendingAttach;
+        pendingAttach = undefined;
+        await this.dependencies.onAttachResult(message.text, sessionId);
         return;
       }
       if (!panel.active) return;
@@ -183,14 +194,16 @@ export class InspectorPanelManager implements vscode.Disposable {
     relay: InspectorRelay,
   ): Promise<void> {
     try {
-      if (message.type === 'paste') {
-        await panel.webview.postMessage({
-          bridge: relay.token,
-          type: 'pasteText',
-          text: await this.dependencies.vscode.env.clipboard.readText(),
-        });
-      }
       if (message.type === 'copyText' && typeof message.text === 'string') {
+        if (!this.dependencies.clipboardEnabled()) {
+          await panel.webview.postMessage({
+            bridge: relay.token,
+            type: 'copyResult',
+            id: message.id,
+            error: this.dependencies.copyFailureMessage,
+          });
+          return;
+        }
         await this.dependencies.vscode.env.clipboard.writeText(message.text);
         await panel.webview.postMessage({
           bridge: relay.token,

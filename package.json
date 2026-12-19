@@ -65,6 +65,17 @@
     "package.nls*.json"
   ],
   "contributes": {
+    "configuration": {
+      "title": "Appium Inspector Bridge",
+      "properties": {
+        "appiumInspectorBridge.clipboard.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "%configuration.clipboard.enabled%"
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -107,13 +118,13 @@
         "command": "appiumInspectorBridge.paste",
         "key": "ctrl+v",
         "mac": "cmd+v",
-        "when": "webviewFocus && activeWebviewPanelId == 'appiumInspectorBridge.official'"
+        "when": "config.appiumInspectorBridge.clipboard.enabled && webviewFocus && activeWebviewPanelId == 'appiumInspectorBridge.official'"
       },
       {
         "command": "appiumInspectorBridge.copy",
         "key": "ctrl+c",
         "mac": "cmd+c",
-        "when": "webviewFocus && activeWebviewPanelId == 'appiumInspectorBridge.official'"
+        "when": "config.appiumInspectorBridge.clipboard.enabled && webviewFocus && activeWebviewPanelId == 'appiumInspectorBridge.official'"
       },
       {
         "command": "appiumInspectorBridge.open",

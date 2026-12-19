@@ -101,11 +101,6 @@
     'keydown',
     (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
-      if (event.key.toLowerCase() === 'v' && editable(event.target)) {
-        event.preventDefault();
-        event.stopPropagation();
-        notify('paste');
-      }
       if (event.key.toLowerCase() === 'c') {
         event.preventDefault();
         event.stopPropagation();

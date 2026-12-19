@@ -147,7 +147,6 @@ const inspectorFrameStyle = `
 `;
 
 const messagesFromInspector = [
-  'paste',
   'copyText',
   'error',
   'saveSettings',
@@ -230,7 +229,7 @@ export function officialHtml(
       id="inspector"
       title="Appium Inspector"
       src="${escapeHtml(url.href)}"
-      allow="clipboard-read; clipboard-write; fullscreen"
+      allow="clipboard-read 'none'; clipboard-write 'none'; fullscreen"
       sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"
     ></iframe>
     <script nonce="${nonce}">${bridge}</script>

@@ -59,6 +59,12 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     }
     if (!frame) throw new Error('Sidebar webview was not rendered');
     const input = frame.locator('#server-url');
+    await frame.waitForFunction(
+      () => document.querySelector('#copy-caps')?.hidden === true,
+      null,
+      { timeout: 10000 },
+    );
+    console.log('PASS disabled clipboard integration hides the copy action');
     const state = frame.locator('#connection-state');
     assert.ok(await input.isVisible(), 'Server URL field is not visible');
     assert.equal(

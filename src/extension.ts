@@ -77,6 +77,12 @@ async function resolveAppiumRuntime(): Promise<AppiumRuntime> {
   return { executable: await resolveAppiumExecutable(), source: 'path' };
 }
 
+function clipboardEnabled(): boolean {
+  return vscode.workspace
+    .getConfiguration('appiumInspectorBridge')
+    .get<boolean>('clipboard.enabled', true);
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   displayLanguage = vscode.env?.language ?? 'ja';
   setLanguage(displayLanguage);
@@ -116,6 +122,7 @@ export function activate(context: vscode.ExtensionContext): void {
       createHtml: officialHtml,
       post,
       onAttachResult: postAttachResult,
+      clipboardEnabled,
       onInvalidSettings: () =>
         void vscode.window.showErrorMessage(
           t(
@@ -148,17 +155,29 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     connectionMonitor,
     appiumServer,
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('appiumInspectorBridge.clipboard.enabled'))
+        post({ type: 'clipboardState', enabled: clipboardEnabled() });
+    }),
     vscode.commands.registerCommand('appiumInspectorBridge.paste', async () => {
+      if (!clipboardEnabled()) return;
       const inspector = inspectorPanels.active();
       if (inspector) {
+        const text = await vscode.env.clipboard.readText();
+        if (
+          !clipboardEnabled() ||
+          inspectorPanels.active()?.panel !== inspector.panel
+        )
+          return;
         await inspector.panel.webview.postMessage({
           bridge: inspector.state.relay.token,
           type: 'pasteText',
-          text: await vscode.env.clipboard.readText(),
+          text,
         });
       }
     }),
     vscode.commands.registerCommand('appiumInspectorBridge.copy', async () => {
+      if (!clipboardEnabled()) return;
       const inspector = inspectorPanels.active();
       if (inspector)
         await inspector.panel.webview.postMessage({
@@ -242,6 +261,7 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
     return true;
   }
   if (message.type !== 'ready') return false;
+  post({ type: 'clipboardState', enabled: clipboardEnabled() });
   post({
     type: 'server',
     running: appiumServer.isRunning,
@@ -363,7 +383,6 @@ async function attachSession(
         'Refresh the session list for this server.',
       ),
     );
-  await vscode.env.clipboard.writeText(message.sessionId);
   connectionMonitor.watch(message.serverUrl);
   await openOfficial(message.serverUrl, {
     attachSessionId: message.sessionId,
@@ -394,7 +413,7 @@ async function copyCapabilities(
   const device = selectedDevice(message.deviceId);
   const text = capabilitiesFor(device);
   post({ type: 'capabilitiesTemplate', text, deviceId: device.id });
-  if (message.type === 'copyCapabilities') {
+  if (message.type === 'copyCapabilities' && clipboardEnabled()) {
     await vscode.env.clipboard.writeText(text);
     post({ type: 'capabilitiesCopied' });
     post({
@@ -533,17 +552,20 @@ async function showDriverGuide(): Promise<void> {
     ),
   });
   if (!choice) return;
-  await vscode.env.clipboard.writeText(choice.description);
+  const copy = clipboardEnabled();
+  if (copy) await vscode.env.clipboard.writeText(choice.description);
   output.appendLine(
     `${t('ドライバー導入コマンド', 'Driver installation command')}: ${choice.description}`,
   );
   post({
     type: 'notice',
     level: 'success',
-    text: t(
-      `コマンドをクリップボードへコピーしました: ${choice.description}`,
-      `Command copied to clipboard: ${choice.description}`,
-    ),
+    text: !copy
+      ? choice.description
+      : t(
+          `コマンドをクリップボードへコピーしました: ${choice.description}`,
+          `Command copied to clipboard: ${choice.description}`,
+        ),
   });
 }
 
@@ -699,7 +721,11 @@ async function openOfficial(
   await inspectorPanels.open(url, normalizedServerUrl, options);
 }
 
-function postAttachResult(result: unknown): void {
+async function postAttachResult(
+  result: unknown,
+  sessionId: string,
+): Promise<void> {
+  let level = result === 'manual' ? 'warning' : 'success';
   let message: string;
   if (result === 'attached') {
     message = t(
@@ -713,13 +739,34 @@ function postAttachResult(result: unknown): void {
     );
   } else {
     message = t(
-      'セッションIDをクリップボードにコピーしました。公式 Inspector の Attach to Session タブへ貼り付けて Attach を押してください。',
-      'The session ID was copied to the clipboard. Paste it into Attach to Session in the official Inspector, then select Attach.',
+      '起動中セッションのIDを公式 Inspector の Attach to Session に入力してください。',
+      'Enter the running session ID in Attach to Session in the official Inspector.',
     );
+    if (clipboardEnabled()) {
+      const copy = t('セッションIDをコピー', 'Copy Session ID');
+      const selected = await vscode.window.showWarningMessage(message, copy);
+      if (
+        selected === copy &&
+        clipboardEnabled() &&
+        vscode.workspace.isTrusted
+      ) {
+        try {
+          await vscode.env.clipboard.writeText(sessionId);
+          level = 'success';
+          message = t('セッションIDをコピーしました。', 'Session ID copied.');
+        } catch {
+          level = 'error';
+          message = t(
+            'セッションIDをコピーできませんでした。',
+            'Could not copy the session ID.',
+          );
+        }
+      }
+    }
   }
   post({
     type: 'notice',
-    level: result === 'manual' ? 'warning' : 'success',
+    level,
     text: message,
   });
 }

@@ -18,6 +18,10 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
       },
     });
     const vscode = {
+      workspace: {
+        getConfiguration: () => ({ get: () => true }),
+        onDidChangeConfiguration() {},
+      },
       window: {
         createOutputChannel: () => ({ appendLine() {} }),
         registerWebviewViewProvider: (_, p) => {

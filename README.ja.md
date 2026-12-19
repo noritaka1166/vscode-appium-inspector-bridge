@@ -73,7 +73,11 @@ Windowsの標準的なNode.js環境で使われる npm の `.cmd` ランチャ�
 
 **10秒ごとに更新** を有効にすると、一覧を表示中のみ自動更新します。接続先の変更や取得エラーで自動更新はオフになります。
 
-サイドバーの **Running Sessions / 起動中セッション** で **Refresh Sessions / セッション一覧を更新** を押し、対象の **Attach** を選びます。新しい公式Inspectorタブが開き、対象セッションIDを使ってAttachを開始します。古いInspectorで入力欄の自動操作に対応できない場合も、セッションIDはクリップボードへコピーされるため、公式Inspectorの **Attach to Session** タブに貼り付けて接続できます。
+サイドバーの **Running Sessions / 起動中セッション** で **Refresh Sessions / セッション一覧を更新** を押し、対象の **Attach** を選びます。新しい公式Inspectorタブが開き、対象セッションIDを使ってAttachを開始します。自動入力できない場合だけ、VS Codeの通知に **セッションIDをコピー** が表示されます。選択するとIDがコピーされ、公式Inspectorの **Attach to Session** で使えます。
+
+### クリップボード連携
+
+貼り付けはInspectorタブでVS Codeの貼り付けコマンド（Macは `⌘V`、その他は `Ctrl+V`）を実行したときにだけクリップボードを読み取ります。ユーザー設定の `appiumInspectorBridge.clipboard.enabled` をオフにすると、Inspector、セッションID、Capabilities、ドライバーコマンドを含む拡張機能のコピー・貼り付け連携が停止します。既定はオンです。
 
 Appium 3ではセッション一覧の取得に `session_discovery` の有効化が必要です。拡張機能が起動するサーバーではループバック接続に限り自動で有効になります。外部から起動するローカルサーバーは `--allow-insecure=*:session_discovery` を付けて起動してください。この設定によりローカルクライアントからセッションのメタデータが見えるため、信頼できないネットワークインターフェースでは使用しないでください。
 

@@ -26,6 +26,10 @@ test('official-only launcher and failed connection clears loading', async () => 
     };
   }
   const vscode = {
+    workspace: {
+      getConfiguration: () => ({ get: () => true }),
+      onDidChangeConfiguration() {},
+    },
     window: {
       createOutputChannel: () => ({
         appendLine() {},

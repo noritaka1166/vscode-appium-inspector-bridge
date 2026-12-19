@@ -73,7 +73,11 @@ Enter a local server URL and choose **Save or Switch Server** to give it a name.
 
 Enable **Refresh every 10 seconds** to refresh the list while it is visible. Changing the URL or encountering a discovery error turns off automatic refresh.
 
-Open **Running Sessions** in the sidebar and select **Refresh Sessions**. Choose **Attach** for the target session to open a new Inspector tab. The bridge opens the official Inspector's Attach to Session flow with the target session ID; when an older Inspector version cannot automate that field, the ID remains in the clipboard for manual pasting.
+Open **Running Sessions** in the sidebar and select **Refresh Sessions**. Choose **Attach** for the target session to open a new Inspector tab. If Inspector cannot fill in the ID, choose **Copy Session ID** in the VS Code notification and paste it into **Attach to Session**. Attach never copies the ID automatically.
+
+### Clipboard integration
+
+The extension reads the clipboard only through the VS Code paste command in an active Inspector tab (`Cmd+V` on macOS or `Ctrl+V` elsewhere). Turn off the user setting `appiumInspectorBridge.clipboard.enabled` to disable clipboard integration for Inspector, session IDs, capabilities and driver commands. It is enabled by default.
 
 Appium 3 protects the session list behind its `session_discovery` insecure feature. Servers started by this extension enable it only on the loopback interface. For an externally started local server, add `--allow-insecure=*:session_discovery` to its start command. This makes session metadata visible to local clients, so do not use it on an untrusted network interface.
 
