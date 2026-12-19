@@ -1,5 +1,11 @@
 # Appium Inspector Bridge
 
+[![CI](https://img.shields.io/github/actions/workflow/status/noritaka1166/vscode-appium-inspector-bridge/ci.yml?branch=main&label=CI)](https://github.com/noritaka1166/vscode-appium-inspector-bridge/actions/workflows/ci.yml)
+[![Marketplace version](https://vsmarketplacebadges.dev/version/noritaka1166.appium-inspector-bridge.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.appium-inspector-bridge)
+[![Installs](https://vsmarketplacebadges.dev/installs/noritaka1166.appium-inspector-bridge.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.appium-inspector-bridge)
+[![Marketplace rating](https://vsmarketplacebadges.dev/rating/noritaka1166.appium-inspector-bridge.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.appium-inspector-bridge&ssr=false#review-details)
+[![License](https://img.shields.io/github/license/noritaka1166/vscode-appium-inspector-bridge)](LICENSE)
+
 [日本語版 README](README.ja.md)
 
 An unofficial VS Code extension that embeds the official Appium Inspector web UI in an editor tab. It uses the official Inspector UI exclusively rather than maintaining a separate inspector implementation.
