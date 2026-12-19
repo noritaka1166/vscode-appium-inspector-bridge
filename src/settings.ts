@@ -40,6 +40,10 @@ export class InspectorSettingsStore {
 
   async load(key: string): Promise<LoadedSettings> {
     await this.writes;
+    return this.read(key);
+  }
+
+  private async read(key: string): Promise<LoadedSettings> {
     const saved = await this.secrets.get(key);
     if (!saved) return { values: {}, recovered: false };
     try {
@@ -50,12 +54,30 @@ export class InspectorSettingsStore {
   }
 
   async save(key: string, values: unknown): Promise<Record<string, string>> {
-    const validated = validateSettings(values);
-    const snapshot = JSON.stringify(validated);
-    const write = this.writes.then(() => this.secrets.store(key, snapshot));
-    this.writes = write.catch(() => undefined);
-    await write;
-    return validated;
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+      throw new Error('Invalid Inspector settings');
+    const changes = Object.entries(values);
+    // Read inside the queue so simultaneous tabs merge against the last committed write.
+    const write = this.writes.then(async () => {
+      const { values: current } = await this.read(key);
+      for (const [name, value] of changes) {
+        if (
+          !settingKeys.includes(name) ||
+          (value !== null && typeof value !== 'string')
+        )
+          throw new Error('Invalid Inspector setting');
+        if (value === null) delete current[name];
+        else current[name] = value;
+      }
+      const merged = validateSettings(current);
+      await this.secrets.store(key, JSON.stringify(merged));
+      return merged;
+    });
+    this.writes = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    return write;
   }
 
   async flush(): Promise<void> {

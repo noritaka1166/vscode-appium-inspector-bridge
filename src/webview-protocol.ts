@@ -73,6 +73,7 @@ export function parseLauncherMessage(
       const deviceId = nonEmptyString(value, 'deviceId');
       return deviceId ? { type: value.type, deviceId } : undefined;
     }
+    case 'listSessions':
     case 'startOfficial':
     case 'openOfficial':
     case 'watchServer':

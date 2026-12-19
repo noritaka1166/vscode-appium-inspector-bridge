@@ -24,6 +24,7 @@ const text = window.appiumInspectorBridgeText || {
 };
 const previous = vscode.getState();
 if (previous?.serverUrl) $('server-url').value = previous.serverUrl;
+$('server-url').oninput = () => $('session-list').replaceChildren();
 $('server-url').onchange = () => {
   vscode.setState({ serverUrl: $('server-url').value });
   send('watchServer');
@@ -40,7 +41,10 @@ $('stop').onclick = () => send('stopServer');
 $('logs').onclick = () => send('showOutput');
 $('check-environment').onclick = () => send('checkEnvironment');
 $('list-devices').onclick = () => send('listDevices');
-$('list-sessions').onclick = () => send('listSessions');
+$('list-sessions').onclick = () => {
+  $('session-list').replaceChildren();
+  send('listSessions');
+};
 $('device-select').onchange = () => {
   resetCopyFeedback();
   $('device-caps').value = '';
@@ -98,6 +102,7 @@ function showCopied() {
 }
 
 function showSessions(data) {
+  if (data.requestedUrl !== $('server-url').value) return;
   const list = $('session-list');
   list.replaceChildren();
   if (!data.report.sessions.length) {
@@ -122,7 +127,11 @@ function showSessions(data) {
     const attach = document.createElement('button');
     attach.type = 'button';
     attach.textContent = text.attach;
-    attach.onclick = () => send('attachSession', { sessionId: session.id });
+    attach.onclick = () =>
+      send('attachSession', {
+        serverUrl: data.requestedUrl,
+        sessionId: session.id,
+      });
     card.append(title, details, attach);
     list.append(card);
   }

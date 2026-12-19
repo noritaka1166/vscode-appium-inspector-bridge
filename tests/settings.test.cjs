@@ -69,7 +69,7 @@ test('settings restore before app startup across relay ports; saved capabilities
     ]),
   );
   first.localStorage.setItem('PREFERRED_THEME', '"dark"');
-  const stored = first.messages.at(-1).values;
+  const stored = Object.assign({}, ...first.messages.map((m) => m.values));
   assert.equal(JSON.parse(stored.SAVED_SESSIONS)[0].server.remote.port, '4723');
   const second = frame(stored, '50002');
   const restored = JSON.parse(second.localStorage.getItem('SAVED_SESSIONS'))[0];
@@ -79,12 +79,9 @@ test('settings restore before app startup across relay ports; saved capabilities
   assert.equal(second.localStorage.getItem('PREFERRED_THEME'), '"dark"');
   assert.equal(second.messages.length, 0);
   second.localStorage.removeItem('PREFERRED_THEME');
-  assert.equal(
-    Object.hasOwn(second.messages.at(-1).values, 'PREFERRED_THEME'),
-    false,
-  );
+  assert.equal(second.messages.at(-1).values.PREFERRED_THEME, null);
   second.localStorage.clear();
-  assert.equal(Object.keys(second.messages.at(-1).values).length, 0);
+  assert.equal(second.messages.at(-1).values.SAVED_SESSIONS, null);
 });
 
 test('only approved localStorage keys persist; unrelated storage is ignored', () => {
@@ -125,4 +122,31 @@ test('attach settings ignore a malformed prior server block', () => {
     remote: { hostname: '127.0.0.1', port: '4723', path: '/wd/hub' },
   });
   assert.equal(values.SESSION_SERVER_TYPE, '"remote"');
+});
+
+test('independent tabs merge changes and clear only their own stored keys', async () => {
+  let latest;
+  const store = new InspectorSettingsStore({
+    get: async () => latest,
+    store: async (_, value) => {
+      latest = value;
+    },
+  });
+  const a = frame({}, '50001');
+  const b = frame({}, '50002');
+  a.localStorage.setItem('SAVED_SESSIONS', '[{"name":"phone"}]');
+  b.localStorage.setItem('PREFERRED_THEME', '"dark"');
+  await Promise.all(
+    [a, b].map((tab) => store.save('server', tab.messages.at(-1).values)),
+  );
+  assert.deepEqual(JSON.parse(latest), {
+    SAVED_SESSIONS: '[{"name":"phone"}]',
+    PREFERRED_THEME: '"dark"',
+  });
+  b.localStorage.clear();
+  await store.save('server', b.messages.at(-1).values);
+  assert.deepEqual(JSON.parse(latest), {
+    SAVED_SESSIONS: '[{"name":"phone"}]',
+  });
+  await assert.rejects(store.save('server', { unknown: null }));
 });

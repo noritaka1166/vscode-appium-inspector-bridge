@@ -4,7 +4,13 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const { EventEmitter } = require('node:events');
 
-function host() {
+function host(
+  listRunningSessions = async (serverUrl) => ({
+    serverUrl,
+    sessions: [{ id: 'phone' }],
+  }),
+) {
+  const clipboard = [];
   let provider,
     panel,
     dispose,
@@ -41,6 +47,7 @@ function host() {
     },
   });
   const vscode = {
+    env: { clipboard: { writeText: async (text) => clipboard.push(text) } },
     workspace: { isTrusted: true },
     commands: { registerCommand() {} },
     ViewColumn: { One: 1, Beside: 2 },
@@ -91,6 +98,7 @@ function host() {
       };
     },
     require: (name) => {
+      if (name === './sessions') return { listRunningSessions };
       if (name === 'vscode') return vscode;
       if (name === './environment')
         return {
@@ -130,6 +138,8 @@ function host() {
   return {
     events,
     dialogs,
+    clipboard,
+    send: (message) => sidebar.receive(message),
     requests,
     kills: () => kills,
     choose: (cb) => {
@@ -199,4 +209,35 @@ test('opening an Inspector again creates an independent editor tab', async () =>
   assert.equal(h.panels().length, 2);
   assert.notEqual(h.panels()[1].webview, first.webview);
   assert.match(h.panels()[1].title, /Appium Inspector Bridge/);
+});
+
+test('attach requires a current session on the selected server before copying its ID', async () => {
+  const h = host();
+  const serverUrl = 'http://127.0.0.1:4723';
+  const other = 'http://127.0.0.1:4725';
+  const attach = { type: 'attachSession', sessionId: 'phone', serverUrl };
+  await h.send({ type: 'listSessions', serverUrl });
+  assert.ok(
+    h.events.some((m) => m.type === 'sessions' && m.requestedUrl === serverUrl),
+  );
+  await h.send({ ...attach, serverUrl: other });
+  await h.send({ ...attach, sessionId: 'unknown' });
+  assert.deepEqual(h.clipboard, []);
+  await h.send(attach);
+  assert.equal(h.panels().length, 1);
+  await h.send({ type: 'watchServer', serverUrl: other });
+  await h.send(attach);
+  assert.deepEqual(h.clipboard, ['phone']);
+  assert.equal(h.panels().length, 1);
+});
+
+test('late session results are discarded after changing the server', async () => {
+  const pending = Promise.withResolvers();
+  const h = host(() => pending.promise);
+  const serverUrl = 'http://127.0.0.1:4723';
+  const request = h.send({ type: 'listSessions', serverUrl });
+  await h.send({ type: 'watchServer', serverUrl: 'http://127.0.0.1:4724' });
+  pending.resolve({ serverUrl, sessions: [{ id: 'old' }] });
+  await request;
+  assert.ok(!h.events.some((m) => m.type === 'sessions'));
 });

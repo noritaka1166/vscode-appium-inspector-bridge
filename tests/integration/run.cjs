@@ -90,6 +90,13 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       await state.innerText(),
       new RegExp(serverUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
+    await frame.locator('#running-sessions summary').click();
+    await frame.locator('#list-sessions').click();
+    const session = frame.locator('#session-list button');
+    await session.waitFor({ state: 'visible', timeout: 10000 });
+    await input.fill(`${serverUrl}/other`);
+    assert.equal(await session.count(), 0);
+    console.log('PASS session listing and invalidation on URL change');
     console.log('PASS sidebar rendering and connection message round trip');
   } finally {
     await browser.close();
@@ -103,6 +110,11 @@ async function main() {
     ),
   );
   const server = http.createServer((request, response) => {
+    if (request.url === '/appium/sessions') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ value: [{ id: 'phone' }] }));
+      return;
+    }
     if (request.url !== '/status') {
       response.writeHead(404).end();
       return;

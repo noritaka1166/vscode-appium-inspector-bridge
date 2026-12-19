@@ -42,17 +42,14 @@
         );
       else remove.call(storage, key);
     }
-    function save() {
+    function save(changed) {
       const values = {};
-      for (const key of keys) {
+      for (const key of changed) {
         const value = storage.getItem(key);
-        if (value !== null)
-          values[key] = endpoint(
-            key,
-            value,
-            location.port,
-            config.upstreamPort,
-          );
+        values[key] =
+          value === null
+            ? null
+            : endpoint(key, value, location.port, config.upstreamPort);
       }
       parent.postMessage(
         { bridge: config.token, type: 'saveSettings', values },
@@ -60,16 +57,28 @@
       );
     }
     proto.setItem = function (key, value) {
-      set.call(this, key, value);
-      if (this === storage && keys.includes(String(key))) save();
+      const name = String(key);
+      const tracked = this === storage && keys.includes(name);
+      const previous = tracked ? storage.getItem(name) : null;
+      set.call(this, name, value);
+      if (tracked && storage.getItem(name) !== previous) save([name]);
     };
     proto.removeItem = function (key) {
-      remove.call(this, key);
-      if (this === storage && keys.includes(String(key))) save();
+      const name = String(key);
+      const tracked =
+        this === storage &&
+        keys.includes(name) &&
+        storage.getItem(name) !== null;
+      remove.call(this, name);
+      if (tracked) save([name]);
     };
     proto.clear = function () {
+      const removed =
+        this === storage
+          ? keys.filter((key) => storage.getItem(key) !== null)
+          : [];
       clear.call(this);
-      if (this === storage) save();
+      if (removed.length) save(removed);
     };
   } catch {
     parent.postMessage(

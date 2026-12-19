@@ -1,13 +1,18 @@
-import { inspectorUrl } from './official';
+import { parseServerUrl } from './official';
 
-export function serverKey(raw: string): string {
-  inspectorUrl(raw);
-  const url = new URL(raw);
-  if (url.hostname === 'localhost') url.hostname = '127.0.0.1';
+export function normalizeServerUrl(raw: string): string {
+  const url = parseServerUrl(raw);
   let pathname = url.pathname;
   while (pathname.endsWith('/')) pathname = pathname.slice(0, -1);
-  return url.origin + pathname;
+  return `http://${url.hostname}:${url.port || '80'}${pathname}`;
 }
+export function serverKey(raw: string): string {
+  return normalizeServerUrl(raw).replace(
+    /^http:\/\/localhost:/,
+    'http://127.0.0.1:',
+  );
+}
+
 export interface ConnectionState {
   url: string;
   status: 'checking' | 'connected' | 'disconnected';

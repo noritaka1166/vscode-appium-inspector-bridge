@@ -1,9 +1,14 @@
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
-import { AppiumServerController, normalizeServerUrl } from './appium-server';
+import { AppiumServerController } from './appium-server';
 import { runLoggedCommand } from './command-runner';
-import { ConnectionMonitor, probeServer, serverKey } from './connection';
+import {
+  ConnectionMonitor,
+  normalizeServerUrl,
+  probeServer,
+  serverKey,
+} from './connection';
 import { capabilitiesFor, type DeviceReport, listDevices } from './devices';
 import {
   type AppiumRuntime,
@@ -32,6 +37,7 @@ let connectionMonitor: ConnectionMonitor;
 let appiumServer: AppiumServerController;
 let deviceReport: DeviceReport | undefined;
 let sessionReport: SessionReport | undefined;
+let sessionRequest = 0;
 let displayLanguage = 'ja';
 let launcherController: LauncherController;
 let inspectorPanels: InspectorPanelManager;
@@ -212,6 +218,8 @@ async function openInspector(): Promise<void> {
 
 function handlePassiveMessage(message: LauncherMessage): boolean {
   if (message.type === 'watchServer') {
+    sessionRequest++;
+    sessionReport = undefined;
     try {
       connectionMonitor.watch(message.serverUrl);
     } catch {
@@ -233,7 +241,7 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
   if (environmentReport)
     post({ type: 'environment', report: environmentReport });
   if (deviceReport) post({ type: 'devices', report: deviceReport });
-  if (sessionReport) post({ type: 'sessions', report: sessionReport });
+
   post({ type: 'loading', active: launcherController.isBusy });
   return true;
 }
@@ -292,9 +300,13 @@ async function loadSessions(serverUrl: string): Promise<void> {
         'Running session lists include session IDs. Trust this workspace before continuing.',
       ),
     );
-  sessionReport = await listRunningSessions(serverUrl);
+  const request = ++sessionRequest;
+  sessionReport = undefined;
+  const report = await listRunningSessions(serverUrl);
+  if (request !== sessionRequest) return;
+  sessionReport = report;
   officialServer = serverUrl;
-  post({ type: 'sessions', report: sessionReport });
+  post({ type: 'sessions', report, requestedUrl: serverUrl });
 }
 
 async function attachSession(
@@ -305,6 +317,16 @@ async function attachSession(
       t(
         '既存セッションへの接続にはワークスペースを信頼してください。',
         'Trust this workspace before attaching to an existing session.',
+      ),
+    );
+  if (
+    sessionReport?.serverUrl !== serverKey(message.serverUrl) ||
+    !sessionReport.sessions.some((session) => session.id === message.sessionId)
+  )
+    throw new Error(
+      t(
+        '接続先のセッション一覧を更新してください。',
+        'Refresh the session list for this server.',
       ),
     );
   await vscode.env.clipboard.writeText(message.sessionId);
@@ -484,9 +506,8 @@ async function showDriverGuide(): Promise<void> {
 }
 
 async function startOfficial(serverUrl: string): Promise<void> {
-  inspectorUrl(serverUrl);
   connectionMonitor.watch(serverUrl);
-  if (await appiumServer.isReachable(normalizeServerUrl(serverUrl)))
+  if (await appiumServer.isReachable(serverKey(serverUrl)))
     return openOfficial(serverUrl);
   const report = await inspectEnvironment();
   if (!report.canStart)

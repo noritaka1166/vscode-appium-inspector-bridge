@@ -16,20 +16,6 @@ type ConfirmStop = (
 ) => Promise<boolean>;
 type RuntimeResolver = () => Promise<AppiumRuntime | string>;
 
-export function normalizeServerUrl(value: string): string {
-  let url = value.trim();
-  while (url.endsWith('/')) url = url.slice(0, -1);
-  if (!/^https?:\/\//i.test(url)) {
-    throw new Error(
-      t(
-        'Appium Server URL は http:// または https:// で始めてください。',
-        'Appium Server URL must start with http:// or https://.',
-      ),
-    );
-  }
-  return url;
-}
-
 /** Owns only the Appium process started by this extension. */
 export class AppiumServerController {
   private process: ChildProcessWithoutNullStreams | undefined;
@@ -77,17 +63,8 @@ export class AppiumServerController {
         ),
       );
     }
-    const serverUrl = normalizeServerUrl(rawServerUrl);
+    const serverUrl = serverKey(rawServerUrl);
     const url = new URL(serverUrl);
-    const permittedHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-    if (!permittedHosts.has(url.hostname)) {
-      throw new Error(
-        t(
-          '拡張機能から起動できるのはローカル Appium Server のみです。localhost または 127.0.0.1 を指定してください。',
-          'This extension can start only a local Appium Server. Use localhost or 127.0.0.1.',
-        ),
-      );
-    }
     if (await this.isReachable(serverUrl)) {
       throw new Error(
         t(
@@ -97,7 +74,7 @@ export class AppiumServerController {
       );
     }
 
-    const port = url.port || '4723';
+    const port = url.port || '80';
     const address =
       url.hostname === 'localhost'
         ? '127.0.0.1'
@@ -125,12 +102,13 @@ export class AppiumServerController {
       cwd: runtime.cwd,
     });
     this.process = child;
-    this.managedUrl = serverKey(serverUrl);
+    this.managedUrl = serverUrl;
     child.stdout.on('data', (data) => this.output.append(data.toString()));
     child.stderr.on('data', (data) => this.output.append(data.toString()));
     child.on('error', (error: Error & { code?: string }) => {
       if (this.process !== child) return;
       this.process = undefined;
+      this.managedUrl = undefined;
       this.postState();
       const message =
         error.code === 'ENOENT'
@@ -148,6 +126,7 @@ export class AppiumServerController {
     child.on('close', (code, signal) => {
       if (this.process !== child) return;
       this.process = undefined;
+      this.managedUrl = undefined;
       this.postState();
       const detail = signal
         ? t(`シグナル ${signal}`, `signal ${signal}`)
@@ -197,16 +176,7 @@ export class AppiumServerController {
     this.output.appendLine(
       t('Appium Server を停止します。', 'Stopping Appium Server.'),
     );
-    const closed = this.waitForProcessExit(child);
-    if (!child.kill('SIGTERM')) {
-      throw new Error(
-        t(
-          'Appium Server の停止要求を送信できませんでした。',
-          'Could not send the Appium Server stop request.',
-        ),
-      );
-    }
-    await closed;
+    await this.terminate(child);
     this.post({
       type: 'notice',
       level: 'success',
@@ -243,9 +213,7 @@ export class AppiumServerController {
       });
   }
 
-  private waitForProcessExit(
-    child: ChildProcessWithoutNullStreams,
-  ): Promise<void> {
+  private terminate(child: ChildProcessWithoutNullStreams): Promise<void> {
     if (child.exitCode !== null) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -268,6 +236,17 @@ export class AppiumServerController {
         child.off('close', onClose);
       };
       child.once('close', onClose);
+      if (!child.kill('SIGTERM')) {
+        cleanup();
+        reject(
+          new Error(
+            t(
+              'Appium Server の停止要求を送信できませんでした。',
+              'Could not send the Appium Server stop request.',
+            ),
+          ),
+        );
+      }
     });
   }
 
@@ -285,8 +264,12 @@ export class AppiumServerController {
           ),
         );
       }
-      if (await this.isReachable(serverUrl)) return;
+      if ((await this.isReachable(serverUrl)) && this.process === child) return;
       await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    }
+    if (this.process === child) {
+      this.postState();
+      await this.terminate(child);
     }
     throw new Error(
       t(
