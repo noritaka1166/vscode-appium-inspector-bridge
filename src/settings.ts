@@ -1,6 +1,12 @@
+import { createHash, randomUUID } from 'node:crypto';
 import type * as vscode from 'vscode';
 
 export const settingsPrefix = 'appiumInspectorBridge.settings.v1:';
+const revisionKey = 'appiumInspectorBridge.deletionRevision';
+function endpointRevision(key: string): string {
+  return `${revisionKey}:${createHash('sha256').update(key).digest('hex')}`;
+}
+
 export interface StoragePolicy {
   temporary: boolean;
   capabilities: boolean;
@@ -43,10 +49,49 @@ export class InspectorSettingsStore {
   private writes: Promise<void> = Promise.resolve();
   private readonly generations = new Map<string, symbol>();
 
+  private readonly versions = new Map<string, string>();
+  private readonly listener?: vscode.Disposable;
+
+  constructor(private readonly secrets: vscode.SecretStorage) {
+    this.listener = secrets.onDidChange?.(({ key: changed }) => {
+      if (!changed.startsWith(revisionKey)) return;
+      for (const [key, version] of this.versions) {
+        if (changed === revisionKey || changed === endpointRevision(key))
+          void this.checkVersion(key, version).catch(() =>
+            this.invalidate(key),
+          );
+      }
+    });
+  }
+
+  dispose(): void {
+    this.listener?.dispose();
+  }
+
+  // Separate generations prevent an in-flight write from overwriting a newly opened tab.
+  private async dataKey(key: string): Promise<string> {
+    const [all, endpoint] = await Promise.all([
+      this.secrets.get(revisionKey),
+      this.secrets.get(endpointRevision(key)),
+    ]);
+    return all || endpoint ? `${key}#${all ?? ''}:${endpoint ?? ''}` : key;
+  }
+
+  private async checkVersion(key: string, version: string): Promise<boolean> {
+    if ((await this.dataKey(key)) === version) return true;
+    if (this.versions.get(key) === version) this.invalidate(key);
+    return false;
+  }
+
   // Invalidate open tabs before queueing deletion. They must never repopulate cleared data.
   invalidate(key?: string): void {
-    if (key === undefined) this.generations.clear();
-    else this.generations.delete(key);
+    if (key === undefined) {
+      this.generations.clear();
+      this.versions.clear();
+    } else {
+      this.generations.delete(key);
+      this.versions.delete(key);
+    }
   }
 
   async clear(serverUrl?: string): Promise<void> {
@@ -54,10 +99,19 @@ export class InspectorSettingsStore {
       serverUrl === undefined ? undefined : settingsPrefix + serverUrl;
     this.invalidate(key);
     const deletion = this.writes.then(async () => {
-      if (key) return this.secrets.delete(key);
+      if (key) {
+        const previous = await this.dataKey(key);
+        await this.secrets.store(endpointRevision(key), randomUUID());
+        return this.secrets.delete(previous);
+      }
       const keys = await this.secrets.keys();
+      await this.secrets.store(revisionKey, randomUUID());
       for (const name of keys) {
-        if (name.startsWith(settingsPrefix)) await this.secrets.delete(name);
+        if (
+          name.startsWith(settingsPrefix) ||
+          name.startsWith(`${revisionKey}:`)
+        )
+          await this.secrets.delete(name);
       }
     });
     this.writes = deletion.catch(() => undefined);
@@ -70,15 +124,23 @@ export class InspectorSettingsStore {
 
   async open(serverUrl: string, policy: StoragePolicy) {
     const key = settingsPrefix + serverUrl;
+    if (!policy.temporary) await this.writes;
     const generation = this.generations.get(key) ?? Symbol();
     this.generations.set(key, generation);
-    const current = () => this.generations.get(key) === generation;
+
     const keys = policy.capabilities
       ? settingKeys
       : settingKeys.filter((name) => name !== 'SAVED_SESSIONS');
+    const version = policy.temporary ? key : await this.dataKey(key);
+    if (!policy.temporary && this.generations.get(key) === generation)
+      this.versions.set(key, version);
+    const current = () =>
+      this.generations.get(key) === generation &&
+      (policy.temporary || this.versions.get(key) === version);
     const loaded = policy.temporary
       ? { values: {}, recovered: false }
-      : await this.load(key);
+      : await this.load(version);
+    if (!policy.temporary) await this.checkVersion(key, version);
     const visible = (values: Record<string, string>) =>
       Object.fromEntries(
         Object.entries(values).filter(([name]) => keys.includes(name)),
@@ -96,13 +158,15 @@ export class InspectorSettingsStore {
           ([name]) => policy.capabilities || name !== 'SAVED_SESSIONS',
         );
         if (!changes.length) return;
-        const saved = await this.save(key, Object.fromEntries(changes));
+        const saved = await this.save(
+          version,
+          Object.fromEntries(changes),
+          key,
+        );
         if (current()) return visible(saved);
       },
     };
   }
-
-  constructor(private readonly secrets: vscode.SecretStorage) {}
 
   async load(key: string): Promise<LoadedSettings> {
     await this.writes;
@@ -119,7 +183,11 @@ export class InspectorSettingsStore {
     }
   }
 
-  async save(key: string, values: unknown): Promise<Record<string, string>> {
+  async save(
+    key: string,
+    values: unknown,
+    base?: string,
+  ): Promise<Record<string, string>> {
     if (!values || typeof values !== 'object' || Array.isArray(values))
       throw new Error('Invalid Inspector settings');
     const changes = Object.entries(values);
@@ -136,7 +204,12 @@ export class InspectorSettingsStore {
         else current[name] = value;
       }
       const merged = validateSettings(current);
+      if (base && !(await this.checkVersion(base, key))) return {};
       await this.secrets.store(key, JSON.stringify(merged));
+      if (base && !(await this.checkVersion(base, key))) {
+        await this.secrets.delete(key);
+        return {};
+      }
       return merged;
     });
     this.writes = write.then(

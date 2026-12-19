@@ -239,6 +239,7 @@ export function activate(context: vscode.ExtensionContext): void {
       store: () => Promise.resolve(),
     },
   );
+  context.subscriptions.push(settings);
   appiumServer = new AppiumServerController(
     output,
     (message) => {
@@ -258,7 +259,7 @@ export function activate(context: vscode.ExtensionContext): void {
   connectionMonitor = new ConnectionMonitor(
     (state) => post({ type: 'connection', ...state }),
     (url) => appiumServer.manages(url),
-    (url) => probeServer(url, fetch),
+    (url, signal) => probeServer(url, fetch, signal),
   );
   inspectorPanels = new InspectorPanelManager(
     {
@@ -631,7 +632,10 @@ async function reconnect(serverUrl: string): Promise<void> {
         'Cannot connect to Appium Server. Start an extension-managed server with “Start and Open Official Inspector”; start external servers at their original source, then reconnect.',
       ),
     );
-  await openOfficial(serverUrl, { reuseExisting: true });
+  const result = await inspectorPanels.revealExisting(url);
+  if (result === 'cancelled') return;
+  if (result === 'missing') await openOfficial(serverUrl);
+  else officialServer = serverUrl;
   post({
     type: 'notice',
     level: 'success',

@@ -5,6 +5,10 @@ const fs = require('node:fs');
 
 test('extension persists hidden-panel settings in secrets and reloads after activation', async () => {
   const data = new Map();
+  const savedCount = () =>
+    [...data.keys()].filter((key) =>
+      key.startsWith(require('../out/settings').settingsPrefix),
+    ).length;
   let writeCount = 0;
   function host(approve = false) {
     let provider, panel, bootstrap;
@@ -131,7 +135,7 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
   await different.open('http://127.0.0.1:4725');
   assert.deepEqual(different.config().values, {});
   await different.send({ type: 'clearAllSettings' });
-  assert.equal(data.size, 1);
+  assert.equal(savedCount(), 1);
   await different.stop();
   const confirmed = host(true);
   await confirmed.open('http://127.0.0.1:4723');
@@ -142,11 +146,11 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
   assert.match(confirmed.messages[0], /127.0.0.1:4723/);
   await confirmed.receive(payload);
   assert.deepEqual(confirmed.config().values, {});
-  assert.equal(data.size, 0);
+  assert.equal(savedCount(), 0);
   await confirmed.open('http://127.0.0.1:4725');
   await confirmed.receive(payload);
-  assert.equal(data.size, 1);
+  assert.equal(savedCount(), 1);
   await confirmed.send({ type: 'clearAllSettings' });
-  assert.equal(data.size, 0);
+  assert.equal(savedCount(), 0);
   await confirmed.stop();
 });

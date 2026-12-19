@@ -24,7 +24,9 @@ function host(
     choose = async () => undefined,
     spawned = false,
     kills = 0;
-  const panels = [];
+  const panels = [],
+    signals = [],
+    closed = [];
   const dialogs = [],
     events = [],
     requests = [];
@@ -98,12 +100,15 @@ function host(
       registerWebviewViewProvider: (_, p) => {
         provider = p;
       },
+      showQuickPick: (items) => choose(items),
       createWebviewPanel: (_, title) => {
         panel = {
           title,
           active: true,
           webview: view(),
-          reveal() {},
+          reveal() {
+            this.revealed = true;
+          },
           onDidDispose(cb) {
             dispose = cb;
           },
@@ -125,7 +130,8 @@ function host(
     AbortSignal,
     setTimeout,
     clearTimeout,
-    fetch: async (url) => {
+    fetch: async (url, options) => {
+      if (String(url).endsWith('/status')) signals.push(options.signal);
       requests.push(String(url));
       return {
         ok: String(url).endsWith('/status') ? spawned : true,
@@ -172,7 +178,9 @@ function host(
           startInspectorProxy: async () => ({
             url: new URL('http://127.0.0.1:5000/inspector'),
             token: 'token',
-            close() {},
+            close() {
+              closed.push(true);
+            },
           }),
         };
       return name.startsWith('./')
@@ -229,6 +237,9 @@ function host(
     open: (serverUrl = 'http://127.0.0.1:4723') =>
       sidebar.receive({ type: 'openOfficial', serverUrl }),
     panels: () => panels,
+    signals,
+    closed,
+    window: vscode.window,
     html: () => panel.webview.html,
     start: () =>
       sidebar.receive({
@@ -453,4 +464,66 @@ test('discovery requires explicit first launch consent, including after cancella
   await h.stop();
   assert.equal(h.discoveryState().restart, '');
   assert.match(h.discoveryState().status, /次回起動/);
+});
+
+test('reconnect targets the active matching editor or asks without opening another tab', async () => {
+  const h = host();
+  await h.start();
+  await h.open('http://localhost:4723/');
+  const [first, second] = h.panels();
+  first.active = false;
+  await h.reconnect();
+  assert.ok(second.revealed);
+  second.active = false;
+  second.revealed = false;
+  const successes = () =>
+    h.events.filter((m) => m.text?.includes('接続を確認')).length;
+  const count = successes();
+  await h.reconnect();
+  assert.equal(successes(), count);
+  assert.equal(h.panels().length, 2);
+  assert.ok(!first.revealed && !second.revealed);
+  h.choose((items) => items[1]);
+  await h.reconnect();
+  assert.ok(second.revealed && !first.revealed);
+});
+
+test('changing or clearing the watched URL aborts the previous fetch', async () => {
+  const h = host();
+  const watch = (serverUrl) => h.send({ type: 'watchServer', serverUrl });
+  const pending = watch('http://localhost:4723');
+  const first = h.signals.at(-1);
+  const next = watch('http://localhost:4724');
+  const second = h.signals.at(-1);
+  await watch('');
+  await Promise.all([pending, next]);
+  assert.ok(first.aborted && second.aborted);
+});
+
+test('failed panel setup releases the relay and partial editor exactly once', async () => {
+  const h = host();
+  h.window.createWebviewPanel = () => {
+    throw new Error('creation failed');
+  };
+  await h.open();
+  assert.equal(h.closed.length, 1);
+  let disposed = 0;
+  h.window.createWebviewPanel = () => ({
+    onDidDispose(cb) {
+      this.cleanup = cb;
+    },
+    dispose() {
+      disposed++;
+      this.cleanup();
+    },
+    webview: {
+      onDidReceiveMessage() {},
+      set html(_) {
+        throw new Error('render failed');
+      },
+    },
+  });
+  await h.open();
+  assert.equal(disposed, 1);
+  assert.equal(h.closed.length, 2);
 });

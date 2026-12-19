@@ -1,5 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { serverKey } from './connection';
+import { probeServer, serverKey } from './connection';
 import {
   type AppiumRuntime,
   commandInvocation,
@@ -53,15 +53,7 @@ export class AppiumServerController {
   }
 
   async isReachable(serverUrl: string): Promise<boolean> {
-    try {
-      const response = await this.request(`${serverUrl}/status`, {
-        signal: AbortSignal.timeout(2000),
-        redirect: 'error',
-      });
-      return response.ok;
-    } catch {
-      return false;
-    }
+    return probeServer(serverUrl, this.request);
   }
 
   async start(rawServerUrl: string, sessionDiscovery = false): Promise<void> {

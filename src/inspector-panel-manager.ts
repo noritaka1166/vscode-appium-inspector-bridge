@@ -1,6 +1,8 @@
 import type { readFile as readFileType } from 'node:fs/promises';
 import type * as vscode from 'vscode';
+import { serverKey } from './connection';
 import { type Device, deviceCapabilities } from './devices';
+import { t } from './i18n';
 import type { startInspectorProxy } from './inspector-proxy';
 import type { officialHtml } from './official';
 import {
@@ -21,7 +23,6 @@ interface InspectorMessage {
 }
 
 export interface InspectorOptions {
-  reuseExisting?: boolean;
   attachSessionId?: string;
   label?: string;
   device?: Device;
@@ -72,19 +73,49 @@ export class InspectorPanelManager implements vscode.Disposable {
     return undefined;
   }
 
+  async revealExisting(
+    url: string,
+  ): Promise<'missing' | 'cancelled' | 'revealed'> {
+    const key = serverKey(url);
+    const matches = [...this.panels].filter(
+      ([, state]) => state.current() && serverKey(state.serverUrl) === key,
+    );
+    if (!matches.length) return 'missing';
+    const active = matches.find(([panel]) => panel.active);
+    const selection =
+      active ??
+      (matches.length === 1
+        ? matches[0]
+        : (
+            await this.dependencies.vscode.window.showQuickPick(
+              matches.map((entry, index) => ({
+                label: entry[0].title,
+                description: t(
+                  `タブ ${index + 1} ・ グループ ${entry[0].viewColumn ?? '-'}`,
+                  `Tab ${index + 1} · Group ${entry[0].viewColumn ?? '-'}`,
+                ),
+                entry,
+              })),
+              {
+                placeHolder: t(
+                  '再接続する Inspector タブを選択',
+                  'Select the Inspector tab to reconnect',
+                ),
+              },
+            )
+          )?.entry);
+    if (!selection) return 'cancelled';
+    const [panel, state] = selection;
+    if (!this.panels.has(panel) || !state.current()) return 'cancelled';
+    panel.reveal(panel.viewColumn);
+    return 'revealed';
+  }
+
   async open(
     upstream: URL,
     normalizedServerUrl: string,
-    { attachSessionId, reuseExisting, device, label }: InspectorOptions = {},
+    { attachSessionId, device, label }: InspectorOptions = {},
   ): Promise<void> {
-    if (reuseExisting) {
-      for (const [panel, state] of this.panels) {
-        if (state.current() && state.serverUrl === normalizedServerUrl) {
-          panel.reveal();
-          return;
-        }
-      }
-    }
     const language = this.dependencies.language.toLowerCase().startsWith('ja')
       ? 'ja'
       : 'en';
@@ -135,68 +166,75 @@ export class InspectorPanelManager implements vscode.Disposable {
         ),
       'Could not connect to Appium Server.',
     );
-    const display = device ? `${device.platform} · ${device.name}` : label;
-    const temporaryLabel = language === 'ja' ? '一時利用' : 'Temporary';
-    const panel = this.dependencies.vscode.window.createWebviewPanel(
-      'appiumInspectorBridge.official',
-      [
-        policy.temporary ? temporaryLabel : undefined,
-        display,
-        'Appium Inspector Bridge',
-        upstream.host,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      this.panels.size
-        ? this.dependencies.vscode.ViewColumn.Beside
-        : this.dependencies.vscode.ViewColumn.One,
-      {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [],
-      },
-    );
-    this.panels.set(panel, {
-      current: loaded.current,
-      relay,
-      serverUrl: normalizedServerUrl,
-    });
-    let pendingAttach = attachSessionId;
-    panel.webview.onDidReceiveMessage(async (message: InspectorMessage) => {
-      if (message?.bridge !== relay.token) return;
-      if (message.type === 'saveSettings') {
-        try {
-          values = (await loaded.save(message.values)) ?? values;
-        } catch {
-          this.dependencies.onInvalidSettings();
-        }
-        return;
-      }
-      if (message.type === 'attachResult') {
-        if (
-          !pendingAttach ||
-          typeof message.text !== 'string' ||
-          !['manual', 'prepared', 'attached'].includes(message.text)
-        )
+    let created: vscode.WebviewPanel | undefined;
+    try {
+      const display = device ? `${device.platform} · ${device.name}` : label;
+      const temporaryLabel = language === 'ja' ? '一時利用' : 'Temporary';
+      const panel = this.dependencies.vscode.window.createWebviewPanel(
+        'appiumInspectorBridge.official',
+        [
+          policy.temporary ? temporaryLabel : undefined,
+          display,
+          'Appium Inspector Bridge',
+          upstream.host,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        this.panels.size
+          ? this.dependencies.vscode.ViewColumn.Beside
+          : this.dependencies.vscode.ViewColumn.One,
+        {
+          enableScripts: true,
+          retainContextWhenHidden: true,
+          localResourceRoots: [],
+        },
+      );
+      created = panel;
+      this.panels.set(panel, {
+        current: loaded.current,
+        relay,
+        serverUrl: normalizedServerUrl,
+      });
+      panel.onDidDispose(() => {
+        if (this.panels.delete(panel)) relay.close();
+      });
+      let pendingAttach = attachSessionId;
+      panel.webview.onDidReceiveMessage(async (message: InspectorMessage) => {
+        if (message?.bridge !== relay.token) return;
+        if (message.type === 'saveSettings') {
+          try {
+            values = (await loaded.save(message.values)) ?? values;
+          } catch {
+            this.dependencies.onInvalidSettings();
+          }
           return;
-        const sessionId = pendingAttach;
-        pendingAttach = undefined;
-        await this.dependencies.onAttachResult(message.text, sessionId);
-        return;
-      }
-      if (!panel.active) return;
-      await this.handleClipboardMessage(message, panel, relay);
-    });
-    panel.webview.html = this.dependencies.createHtml(
-      relay.url,
-      relay.token,
-      this.dependencies.language,
-      attachSessionId,
-    );
-    panel.onDidDispose(() => {
-      relay.close();
-      this.panels.delete(panel);
-    });
+        }
+        if (message.type === 'attachResult') {
+          if (
+            !pendingAttach ||
+            typeof message.text !== 'string' ||
+            !['manual', 'prepared', 'attached'].includes(message.text)
+          )
+            return;
+          const sessionId = pendingAttach;
+          pendingAttach = undefined;
+          await this.dependencies.onAttachResult(message.text, sessionId);
+          return;
+        }
+        if (!panel.active) return;
+        await this.handleClipboardMessage(message, panel, relay);
+      });
+      panel.webview.html = this.dependencies.createHtml(
+        relay.url,
+        relay.token,
+        this.dependencies.language,
+        attachSessionId,
+      );
+    } catch (error) {
+      if (!created || this.panels.delete(created)) relay.close();
+      created?.dispose();
+      throw error;
+    }
   }
 
   dispose(): void {

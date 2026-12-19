@@ -192,13 +192,13 @@ const secondUrl = 'http://localhost:4725/wd/hub';
 
 function memoryStore() {
   const data = new Map([['unrelated', 'keep']]);
-  const store = new InspectorSettingsStore({
+  const secrets = {
     keys: async () => [...data.keys()],
     get: async (key) => data.get(key),
     store: async (key, value) => data.set(key, value),
     delete: async (key) => data.delete(key),
-  });
-  return { data, store };
+  };
+  return { data, store: new InspectorSettingsStore(secrets), secrets };
 }
 
 test('deletion is ordered after pending writes and old tabs cannot resurrect settings', async () => {
@@ -221,7 +221,9 @@ test('deletion is ordered after pending writes and old tabs cannot resurrect set
   data.set(`${settingsPrefix}legacy`, 'bad JSON');
   await store.clear();
   await b.save({ PREFERRED_LANGUAGE: '"en"' });
-  assert.deepEqual([...data], [['unrelated', 'keep']]);
+  assert.equal(data.get('unrelated'), 'keep');
+  assert.equal(data.size, 2);
+  assert.ok(data.has('appiumInspectorBridge.deletionRevision'));
 });
 
 test('disabling capabilities preserves stored sets and still saves other preferences', async () => {
@@ -258,4 +260,74 @@ test('temporary frame keeps changes inside its own tab', () => {
   tab.localStorage.setItem('PREFERRED_LANGUAGE', '"ja"');
   assert.equal(tab.localStorage.getItem('PREFERRED_LANGUAGE'), '"ja"');
   assert.equal(tab.messages.length, 0);
+});
+
+test('cross-window deletion isolates late writes from reopened tabs even without notifications', async () => {
+  const { store, secrets, data } = memoryStore();
+  const remote = new InspectorSettingsStore(secrets);
+  const old = await remote.open(firstUrl, normal);
+  const other = await remote.open(secondUrl, normal);
+  const started = Promise.withResolvers(),
+    resume = Promise.withResolvers();
+  const write = secrets.store;
+  secrets.store = async (key, value) => {
+    if (key === settingsPrefix + firstUrl) {
+      started.resolve();
+      await resume.promise;
+    }
+    await write(key, value);
+  };
+  const late = old.save({ PREFERRED_THEME: '"old"' });
+  await started.promise;
+  await store.clear(firstUrl);
+  const fresh = await store.open(firstUrl, normal);
+  await fresh.save({ PREFERRED_THEME: '"new"' });
+  resume.resolve();
+  await late;
+  assert.ok(!old.current());
+  assert.ok(!data.has(settingsPrefix + firstUrl));
+  assert.equal(
+    (await store.open(firstUrl, normal)).values.PREFERRED_THEME,
+    '"new"',
+  );
+  await other.save({ PREFERRED_LANGUAGE: '"en"' });
+  assert.ok(data.has(settingsPrefix + secondUrl));
+  await store.clear();
+  await other.save({ PREFERRED_LANGUAGE: '"ja"' });
+  assert.ok(!other.current());
+  assert.deepEqual((await store.open(secondUrl, normal)).values, {});
+});
+
+test('shared storage notifications invalidate only affected editors before saving', async () => {
+  const { store, secrets } = memoryStore();
+  let listener;
+  const remote = new InspectorSettingsStore({
+    ...secrets,
+    onDidChange(callback) {
+      listener = callback;
+      return {
+        dispose() {
+          listener = undefined;
+        },
+      };
+    },
+  });
+  const write = secrets.store;
+  secrets.store = async (key, value) => {
+    await write(key, value);
+    listener?.({ key });
+  };
+  const a = await remote.open(firstUrl, normal);
+  const b = await remote.open(secondUrl, normal);
+  await store.clear(firstUrl);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(a.current(), false);
+  assert.equal(b.current(), true);
+  const fresh = await remote.open(firstUrl, normal);
+  await store.clear();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fresh.current(), false);
+  assert.equal(b.current(), false);
+  remote.dispose();
+  assert.equal(listener, undefined);
 });

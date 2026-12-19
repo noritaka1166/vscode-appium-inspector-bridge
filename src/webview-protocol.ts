@@ -91,6 +91,7 @@ export function parseLauncherMessage(
       const deviceId = nonEmptyString(value, 'deviceId');
       return deviceId ? { type: value.type, deviceId } : undefined;
     }
+    case 'watchServer':
     case 'serverProfiles':
       return typeof value.serverUrl === 'string'
         ? { type: value.type, serverUrl: value.serverUrl }
@@ -100,7 +101,6 @@ export function parseLauncherMessage(
     case 'listSessions':
     case 'startOfficial':
     case 'openOfficial':
-    case 'watchServer':
     case 'reconnect': {
       const serverUrl = nonEmptyString(value, 'serverUrl');
       return serverUrl ? { type: value.type, serverUrl } : undefined;

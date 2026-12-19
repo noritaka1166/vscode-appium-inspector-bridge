@@ -54,6 +54,7 @@ function setup({ trusted = true, reachable = false, canStart = false } = {}) {
       requests.push(String(url));
       return {
         ok: String(url).endsWith('/status') && reachable,
+        json: async () => ({ value: { ready: true } }),
         text: async () => '',
       };
     },

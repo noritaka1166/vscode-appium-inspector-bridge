@@ -50,7 +50,10 @@ test('startup timeout stops the owned child and permits retry on the same endpoi
     undefined,
     async (url) => {
       assert.equal(url, 'http://127.0.0.1:4723/status');
-      return { ok: running && ready };
+      return {
+        ok: running && ready,
+        json: async () => ({ value: { ready: true } }),
+      };
     },
   );
   const now = t.mock.method(Date, 'now', () => 0);
@@ -67,4 +70,25 @@ test('startup timeout stops the owned child and permits retry on the same endpoi
   await server.start('http://localhost');
   assert.ok(server.manages('http://127.0.0.1:4723'));
   server.dispose();
+});
+
+test('managed server checks require the same status shape as monitoring', async () => {
+  for (const [body, expected] of [
+    [{}, false],
+    [{ value: { ready: 'true' } }, false],
+    [{ value: { ready: false } }, true],
+  ]) {
+    const controller = new AppiumServerController(
+      {},
+      () => {},
+      undefined,
+      undefined,
+      undefined,
+      async () => ({ ok: true, json: async () => body }),
+    );
+    assert.equal(
+      await controller.isReachable('http://localhost:4723'),
+      expected,
+    );
+  }
 });
