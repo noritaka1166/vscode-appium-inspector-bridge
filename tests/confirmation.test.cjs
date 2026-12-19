@@ -527,3 +527,24 @@ test('failed panel setup releases the relay and partial editor exactly once', as
   assert.equal(disposed, 1);
   assert.equal(h.closed.length, 2);
 });
+
+test('palette starts only the server, opens a chosen device, switches tabs and confirms stop', async () => {
+  const h = host();
+  h.window.showInformationMessage = () => {};
+  await h.send({ type: 'watchServer', serverUrl: 'http://localhost:4723' });
+  await h.command('startServer');
+  assert.equal(h.launches.length, 1);
+  assert.equal(h.panels().length, 0);
+  h.choose((items) => items[0]);
+  await h.command('selectDevice');
+  assert.match(h.panels()[0].title, /iPhone Test/);
+  await h.open();
+  await h.command('switchTab');
+  assert.equal(h.panels()[0].revealed, true);
+  h.choose(async () => undefined);
+  await h.command('stopServer');
+  assert.equal(h.kills(), 0);
+  h.choose(async () => '停止する');
+  await h.command('stopServer');
+  assert.equal(h.kills(), 1);
+});

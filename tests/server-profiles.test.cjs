@@ -35,3 +35,42 @@ test('profiles validate local URLs, preserve base paths and require confirmation
   await pick('');
   assert.equal(entries.length, 0);
 });
+
+test('profile editing validates URLs and names, cancellation preserves order and moving persists', async () => {
+  let entries = [
+    { name: 'A', url: 'http://localhost:4723' },
+    { name: 'B', url: 'http://localhost:4724' },
+  ];
+  const storage = {
+    get: () => entries,
+    update: async (_, next) => {
+      entries = next;
+    },
+  };
+  let picks = [3, 0],
+    inputs = ['http://localhost:5000/base/', undefined];
+  const window = {
+    showQuickPick: async (items) => items[picks.shift()],
+    showInputBox: async (options) => {
+      if (options.title === 'Appium Server URL')
+        assert.ok(options.validateInput('https://example.com'));
+      else {
+        assert.ok(options.validateInput('B'));
+        assert.equal(options.validateInput('A'), undefined);
+      }
+      return inputs.shift();
+    },
+  };
+  const run = () => chooseServerProfile(window, storage, '');
+  await run();
+  assert.equal(entries[0].url, 'http://localhost:4723');
+  picks = [3, 0];
+  inputs = ['http://localhost:5000/base/', 'C'];
+  assert.equal(await run(), 'http://localhost:5000/base');
+  picks = [4, 0, 1];
+  await run();
+  assert.deepEqual(
+    entries.map((item) => item.name),
+    ['B', 'C'],
+  );
+});

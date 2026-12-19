@@ -26,14 +26,25 @@ export async function chooseServerProfile(
     label: t('現在の接続先を保存…', 'Save Current Server…'),
     description: rawUrl,
   };
+  const edit = {
+    label: t('名前・URL を編集…', 'Edit Name and URL…'),
+    description: '',
+  };
+  const move = {
+    label: t('表示順を変更…', 'Reorder Profiles…'),
+    description: '',
+  };
   const remove = {
     label: t('接続先を削除…', 'Delete Profile…'),
     description: '',
   };
   const choice = profiles.length
-    ? await window.showQuickPick([...entries, save, remove], {
-        title: t('接続先プロファイル', 'Server Profiles'),
-      })
+    ? await window.showQuickPick(
+        [...entries, save, edit, ...(entries.length > 1 ? [move] : []), remove],
+        {
+          title: t('接続先プロファイル', 'Server Profiles'),
+        },
+      )
     : save;
   if (!choice) return;
   if (choice === remove) {
@@ -58,22 +69,70 @@ export async function chooseServerProfile(
       );
     return;
   }
-  if (choice !== save) return normalizeServerUrl(choice.description);
-  const url = normalizeServerUrl(rawUrl);
+  if (choice === move) {
+    const source = await window.showQuickPick(entries, { title: move.label });
+    if (!source) return;
+    const destination = await window.showQuickPick(
+      entries.map((entry, index) => ({
+        label: `${index + 1}. ${entry.label}`,
+        index,
+      })),
+      { title: t('移動先の順番', 'New Position') },
+    );
+    if (!destination) return;
+    const reordered = [...profiles];
+    const [profile] = reordered.splice(entries.indexOf(source), 1);
+    reordered.splice(destination.index, 0, profile);
+    await storage.update(key, reordered);
+    return;
+  }
+  if (choice !== save && choice !== edit)
+    return normalizeServerUrl(choice.description);
+  const target =
+    choice === edit
+      ? await window.showQuickPick(entries, { title: edit.label })
+      : undefined;
+  if (choice === edit && !target) return;
+  const index = target ? entries.indexOf(target) : -1;
+  const address = target
+    ? await window.showInputBox({
+        title: 'Appium Server URL',
+        value: target.description,
+        validateInput(input) {
+          try {
+            normalizeServerUrl(input);
+            return undefined;
+          } catch {
+            return t(
+              'ローカル HTTP の URL を入力してください。',
+              'Enter a local HTTP URL.',
+            );
+          }
+        },
+      })
+    : rawUrl;
+  if (address === undefined) return;
+  const url = normalizeServerUrl(address);
   const name = (
     await window.showInputBox({
       title: t('接続先の名前', 'Server Profile Name'),
       prompt: url,
+      value: target?.label,
       validateInput: (input) => {
         const name = input.trim();
         if (!name) return t('名前を入力してください。', 'Enter a name.');
-        if (profiles.some((item) => item.name === name))
+        if (profiles.some((item, i) => i !== index && item.name === name))
           return t('この名前は使用中です。', 'This name is already in use.');
         return undefined;
       },
     })
   )?.trim();
   if (!name) return;
-  await storage.update(key, [...profiles, { name, url }]);
+  const updated = [...profiles];
+  updated.splice(index < 0 ? profiles.length : index, index < 0 ? 0 : 1, {
+    name,
+    url,
+  });
+  await storage.update(key, updated);
   return url;
 }

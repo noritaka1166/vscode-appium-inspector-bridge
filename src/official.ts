@@ -374,6 +374,10 @@ export function launcherHtml(
       <p id="discovery-restart" role="status" hidden></p>
       <p id="connection-state" role="status" aria-live="polite">${labels.connection}</p>
       <button id="reconnect">${labels.reconnect}</button>
+      <div class="row">
+        <button id="switch-tab">${ja ? 'タブを切り替え' : 'Switch Tab'}</button>
+        <button id="export-logs">${ja ? 'ログを保存' : 'Export Logs'}</button>
+      </div>
       <button id="check-environment">${labels.check}</button>
       <details id="running-sessions">
         <summary>${labels.sessions}</summary>
@@ -387,6 +391,7 @@ export function launcherHtml(
       <details id="device-tools">
         <summary>${labels.devices}</summary>
         <p>${labels.deviceHelp}</p>
+        <label class="auto-refresh"><input type="checkbox" id="auto-devices" checked>${ja ? '5秒ごとに端末を更新' : 'Refresh devices every 5 seconds'}</label>
         <button id="list-devices">${labels.refresh}</button>
         <p id="device-notes" role="status"></p>
         <label>${labels.device}<select id="device-select" disabled><option value="">${labels.update}</option></select></label>
@@ -409,6 +414,7 @@ export function launcherHtml(
       </details>
       <details>
         <summary>${labels.setup}</summary>
+        <button id="wizard">${ja ? 'セットアップを開始' : 'Start Setup Wizard'}</button>
         <p>${details.setup}</p>
         <button id="install">${labels.install}</button>
         <p>${details.drivers}</p>
@@ -418,6 +424,7 @@ export function launcherHtml(
         <p>${details.usage}</p>
       </details>
       <p id="notice" role="status"></p>
+      <div id="recovery"></div>
     </main>
     <div id="loading" hidden role="status"><span id="loading-label">${text.working}</span></div>
     <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>

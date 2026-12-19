@@ -73,6 +73,47 @@ export class InspectorPanelManager implements vscode.Disposable {
     return undefined;
   }
 
+  private async pickTab(
+    entries: [vscode.WebviewPanel, InspectorPanelState][],
+    title: string,
+  ) {
+    const pick = await this.dependencies.vscode.window.showQuickPick(
+      entries.map((entry, index) => {
+        const [panel, state] = entry;
+        const group = panel.viewColumn ?? '-';
+        return {
+          label: panel.title,
+          description: t(
+            `タブ ${index + 1} ・ グループ ${group}`,
+            `Tab ${index + 1} · Group ${group}`,
+          ),
+          detail: state.serverUrl,
+          entry,
+        };
+      }),
+      { title, matchOnDetail: true },
+    );
+    return pick?.entry;
+  }
+
+  async switchTab(): Promise<void> {
+    if (!this.panels.size) {
+      void this.dependencies.vscode.window.showInformationMessage(
+        t(
+          '開いている Inspector タブはありません。',
+          'No Inspector tabs are open.',
+        ),
+      );
+      return;
+    }
+    const selected = await this.pickTab(
+      [...this.panels],
+      t('Inspector タブを切り替え', 'Switch Inspector Tab'),
+    );
+    if (selected && this.panels.has(selected[0]))
+      selected[0].reveal(selected[0].viewColumn);
+  }
+
   async revealExisting(
     url: string,
   ): Promise<'missing' | 'cancelled' | 'revealed'> {
@@ -86,24 +127,13 @@ export class InspectorPanelManager implements vscode.Disposable {
       active ??
       (matches.length === 1
         ? matches[0]
-        : (
-            await this.dependencies.vscode.window.showQuickPick(
-              matches.map((entry, index) => ({
-                label: entry[0].title,
-                description: t(
-                  `タブ ${index + 1} ・ グループ ${entry[0].viewColumn ?? '-'}`,
-                  `Tab ${index + 1} · Group ${entry[0].viewColumn ?? '-'}`,
-                ),
-                entry,
-              })),
-              {
-                placeHolder: t(
-                  '再接続する Inspector タブを選択',
-                  'Select the Inspector tab to reconnect',
-                ),
-              },
-            )
-          )?.entry);
+        : await this.pickTab(
+            matches,
+            t(
+              '再接続する Inspector タブを選択',
+              'Select the Inspector tab to reconnect',
+            ),
+          ));
     if (!selection) return 'cancelled';
     const [panel, state] = selection;
     if (!this.panels.has(panel) || !state.current()) return 'cancelled';

@@ -24,6 +24,13 @@ import {
   resolveNpmExecutable,
   resolveWorkspaceAppiumExecutable,
 } from './environment';
+import {
+  LogHistory,
+  recoveryActions,
+  runSetup,
+  SetupRequired,
+  showStatus,
+} from './experience';
 import { setLanguage, t } from './i18n';
 import {
   type InspectorOptions,
@@ -55,6 +62,11 @@ let displayLanguage = 'ja';
 let launcherController: LauncherController;
 let inspectorPanels: InspectorPanelManager;
 let settings: InspectorSettingsStore;
+let statusBar: vscode.StatusBarItem | undefined;
+let history: LogHistory;
+let currentUrl = officialServer;
+let pendingProfile: string | undefined;
+let sidebar: vscode.WebviewView | undefined;
 
 async function resolveAppiumRuntime(): Promise<AppiumRuntime> {
   if (vscode.workspace.isTrusted) {
@@ -226,10 +238,19 @@ export function activate(context: vscode.ExtensionContext): void {
   extensionUri = context.extensionUri;
   globalState = context.globalState;
   const channel = vscode.window.createOutputChannel('Appium Inspector Bridge');
+  history = new LogHistory();
+  statusBar = vscode.window.createStatusBarItem?.(
+    'appiumInspectorBridge.connection',
+    vscode.StatusBarAlignment.Right,
+    50,
+  );
+  if (statusBar) {
+    statusBar.name = 'Appium Inspector Bridge';
+    context.subscriptions.push(statusBar);
+  }
   output = {
-    append: (text) => channel.append(text),
-    appendLine: (text) =>
-      channel.appendLine(text.split('\n').map(redactLogLine).join('\n')),
+    append: (text) => channel.append(history.record(text)),
+    appendLine: (text) => channel.appendLine(history.record(text)),
     show: () => channel.show(true),
     dispose: () => channel.dispose(),
   };
@@ -257,7 +278,10 @@ export function activate(context: vscode.ExtensionContext): void {
     fetch,
   );
   connectionMonitor = new ConnectionMonitor(
-    (state) => post({ type: 'connection', ...state }),
+    (state) => {
+      if (statusBar) showStatus(statusBar, state);
+      post({ type: 'connection', ...state });
+    },
     (url) => appiumServer.manages(url),
     (url, signal) => probeServer(url, fetch, signal),
   );
@@ -301,7 +325,29 @@ export function activate(context: vscode.ExtensionContext): void {
     handlePassiveMessage,
     (message) => dispatchMessage(message, context.globalState),
     getLoadingLabel,
+    reportFailure,
   );
+  if (statusBar) connectionMonitor.watch(currentUrl);
+  const commands = [
+    'startServer',
+    'stopServer',
+    'selectDevice',
+    'switchTab',
+    'exportLogs',
+    'serverProfiles',
+    'setupWizard',
+    'reconnect',
+  ] as const;
+  for (const type of commands) {
+    context.subscriptions.push(
+      vscode.commands.registerCommand(`appiumInspectorBridge.${type}`, () =>
+        launcherController.handle({
+          type,
+          serverUrl: currentUrl,
+        }),
+      ),
+    );
+  }
   context.subscriptions.push(
     connectionMonitor,
     appiumServer,
@@ -370,6 +416,7 @@ class InspectorSidebarProvider implements vscode.WebviewViewProvider {
   constructor(private readonly extensionUri: vscode.Uri) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
+    sidebar = webviewView;
     const webview = webviewView.webview;
     views.add(webview);
     webview.options = { enableScripts: true };
@@ -395,7 +442,8 @@ class InspectorSidebarProvider implements vscode.WebviewViewProvider {
     );
     webviewView.onDidDispose(() => {
       views.delete(webview);
-      if (!views.size) connectionMonitor.dispose();
+      if (sidebar === webviewView) sidebar = undefined;
+      if (!views.size && !statusBar) connectionMonitor.dispose();
     });
   }
 }
@@ -408,11 +456,13 @@ async function openInspector(): Promise<void> {
 
 function handlePassiveMessage(message: LauncherMessage): boolean {
   if (message.type === 'watchServer') {
+    currentUrl = message.serverUrl;
     sessionRequest++;
     sessionReport = undefined;
     try {
       connectionMonitor.watch(message.serverUrl);
     } catch {
+      if (statusBar) showStatus(statusBar, { status: 'invalid', url: '' });
       post({
         type: 'connection',
         url: message.serverUrl,
@@ -423,6 +473,10 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
     return true;
   }
   if (message.type !== 'ready') return false;
+  if (pendingProfile) {
+    post({ type: 'profileSelected', serverUrl: pendingProfile });
+    pendingProfile = undefined;
+  }
   showStorageState();
   showDiscoveryState();
   post({ type: 'clipboardState', enabled: clipboardEnabled() });
@@ -439,11 +493,87 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
   return true;
 }
 
+function reportFailure(
+  message: LauncherMessage,
+  error: string,
+  cause: unknown,
+) {
+  const text = redactLogLine(error);
+  const actions = recoveryActions(
+    message.type,
+    vscode.workspace.isTrusted,
+    cause,
+  );
+  post({ type: 'notice', level: 'error', text, actions });
+  if (sidebar?.visible || !vscode.window.showErrorMessage) return;
+  void Promise.resolve(
+    vscode.window.showErrorMessage(
+      text,
+      ...actions.map((action) => action.label),
+    ),
+  ).then((label) => {
+    const choice = actions.find((action) => action.label === label);
+    if (!choice) return;
+    const followup = parseLauncherMessage({
+      type: choice.type,
+      serverUrl: currentUrl,
+    });
+    if (followup) return launcherController.handle(followup);
+  });
+}
+
 async function dispatchMessage(
   message: LauncherMessage,
   storage: vscode.Memento,
 ): Promise<void> {
   switch (message.type) {
+    case 'manageTrust':
+      await vscode.commands.executeCommand('workbench.trust.manage');
+      return;
+    case 'startServer':
+      await ensureServer(message.serverUrl);
+      connectionMonitor.watch(message.serverUrl);
+      void vscode.window.showInformationMessage(
+        t('Appium Server に接続しました。', 'Connected to Appium Server.'),
+      );
+      return;
+    case 'selectDevice': {
+      await loadDevices();
+      const devices = deviceReport?.devices ?? [];
+      if (!devices.length)
+        throw new Error(
+          t(
+            '端末がありません。USB 接続やエミュレーターを確認してください。',
+            'No devices found. Check USB connections and emulators.',
+          ),
+        );
+      const pick = await vscode.window.showQuickPick(
+        devices.map((device) => ({
+          label: device.name,
+          description: `${device.platform} · ${device.state}`,
+          detail: device.udid,
+          id: device.id,
+        })),
+        { title: t('端末を選択', 'Select Device') },
+      );
+      if (pick) await startOfficial(message.serverUrl, selectedDevice(pick.id));
+      return;
+    }
+    case 'setupWizard':
+      return runSetup(vscode.window, {
+        check: inspectEnvironment,
+        installAppium,
+        installOfficial,
+        showDriverGuide,
+        launch: () => startOfficial(currentUrl),
+      });
+    case 'switchTab':
+      return inspectorPanels.switchTab();
+    case 'exportLogs':
+      return history.export(vscode);
+    case 'pollDevices':
+      if (!vscode.workspace.isTrusted || !sidebar?.visible) return;
+      return loadDevices(true);
     case 'listDevices':
       return loadDevices();
     case 'clearServerSettings':
@@ -468,7 +598,14 @@ async function dispatchMessage(
         storage,
         message.serverUrl,
       );
-      if (serverUrl) post({ type: 'profileSelected', serverUrl });
+      if (serverUrl) {
+        currentUrl = serverUrl;
+        officialServer = serverUrl;
+        if (!views.size) {
+          pendingProfile = serverUrl;
+          connectionMonitor.watch(serverUrl);
+        } else post({ type: 'profileSelected', serverUrl });
+      }
       return;
     }
     case 'pollSessions':
@@ -504,7 +641,7 @@ async function dispatchMessage(
   }
 }
 
-async function loadDevices(): Promise<void> {
+async function loadDevices(background = false): Promise<void> {
   if (!vscode.workspace.isTrusted)
     throw new Error(
       t(
@@ -512,7 +649,10 @@ async function loadDevices(): Promise<void> {
         'Trust this workspace before listing devices with adb or xcrun.',
       ),
     );
-  deviceReport = await listDevices();
+  const report = await listDevices();
+  if (background && JSON.stringify(report) === JSON.stringify(deviceReport))
+    return;
+  deviceReport = report;
   post({ type: 'devices', report: deviceReport });
 }
 
@@ -752,6 +892,13 @@ async function showDriverGuide(): Promise<void> {
   if (!choice) return;
   const copy = clipboardEnabled();
   if (copy) await vscode.env.clipboard.writeText(choice.description);
+  if (!sidebar?.visible || !copy)
+    void vscode.window.showInformationMessage(
+      t(
+        `ターミナルで実行してください: ${choice.description}`,
+        `Run in a terminal: ${choice.description}`,
+      ),
+    );
   output.appendLine(
     `${t('ドライバー導入コマンド', 'Driver installation command')}: ${choice.description}`,
   );
@@ -771,12 +918,16 @@ async function startOfficial(
   serverUrl: string,
   device?: Device,
 ): Promise<void> {
+  await ensureServer(serverUrl);
+  await openOfficial(serverUrl, { device });
+}
+
+async function ensureServer(serverUrl: string) {
   connectionMonitor.watch(serverUrl);
-  if (await appiumServer.isReachable(serverKey(serverUrl)))
-    return openOfficial(serverUrl, { device });
+  if (await appiumServer.isReachable(serverKey(serverUrl))) return;
   const report = await inspectEnvironment();
   if (!report.canStart)
-    throw new Error(
+    throw new SetupRequired(
       t(
         '起動前チェックで問題が見つかりました。環境チェック結果の対処方法を確認してください。',
         'Preflight found an issue. Review the Environment Check results for next steps.',
@@ -788,11 +939,14 @@ async function startOfficial(
     label: t('Appium Server を起動しています…', 'Starting Appium Server…'),
   });
   await appiumServer.start(serverUrl, await confirmDiscovery());
-  await openOfficial(serverUrl, { device });
 }
 
 function getLoadingLabel(message: LauncherMessage): string | undefined {
   switch (message.type) {
+    case 'setupWizard':
+    case 'startServer':
+      return t('Appium の準備中…', 'Preparing Appium…');
+    case 'selectDevice':
     case 'listDevices':
       return t(
         'Android端末・iOSシミュレーターを確認しています…',
@@ -864,20 +1018,23 @@ async function inspectEnvironment(): Promise<EnvironmentReport> {
       'Checking Appium, plugins, and drivers…',
     ),
   });
-  const runtime = await resolveAppiumRuntime();
-  output.appendLine(
-    runtime.source === 'workspace'
-      ? t(
-          `ワークスペースの Appium を使用します: ${runtime.executable}`,
-          `Using workspace Appium: ${runtime.executable}`,
-        )
-      : t(
-          `PATH の Appium を使用します: ${runtime.executable}`,
-          `Using PATH Appium: ${runtime.executable}`,
-        ),
-  );
+  const runtime = await resolveAppiumRuntime().catch(() => undefined);
+  if (runtime)
+    output.appendLine(
+      runtime.source === 'workspace'
+        ? t(
+            `ワークスペースの Appium を使用します: ${runtime.executable}`,
+            `Using workspace Appium: ${runtime.executable}`,
+          )
+        : t(
+            `PATH の Appium を使用します: ${runtime.executable}`,
+            `Using PATH Appium: ${runtime.executable}`,
+          ),
+    );
   environmentReport = await checkEnvironment(
-    createAppiumRunner(() => Promise.resolve(runtime)),
+    createAppiumRunner(
+      runtime ? () => Promise.resolve(runtime) : resolveAppiumRuntime,
+    ),
   );
   post({ type: 'environment', report: environmentReport });
   for (const item of environmentReport.items)
@@ -907,7 +1064,7 @@ async function openOfficial(
     );
   }
   if (!response.ok || !(await response.text()).includes('Appium Inspector')) {
-    throw new Error(
+    throw new SetupRequired(
       t(
         '公式 Inspector が有効になっていません。初回セットアップでプラグインを導入し、Server を --use-plugins=inspector 付きで再起動してください。外部で起動した Server はそのターミナルで停止してください。',
         'Official Inspector is not enabled. Install the plugin in Initial Setup, then restart the server with --use-plugins=inspector. Stop externally started servers in their original terminal.',

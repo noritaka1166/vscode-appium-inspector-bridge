@@ -49,6 +49,24 @@ $('open').onclick = () => send('openOfficial');
 $('reconnect').onclick = () => send('reconnect');
 $('install').onclick = () => send('installOfficial');
 $('stop').onclick = () => send('stopServer');
+$('switch-tab').onclick = () => send('switchTab');
+$('export-logs').onclick = () => send('exportLogs');
+$('wizard').onclick = () => send('setupWizard');
+let deviceTimer;
+function pollDevices() {
+  if (!document.hidden && !document.querySelector('main').inert)
+    send('pollDevices');
+}
+function watchDevices() {
+  clearInterval(deviceTimer);
+  if ($('device-tools').open && $('auto-devices').checked && !document.hidden) {
+    pollDevices();
+    deviceTimer = setInterval(pollDevices, 5000);
+  }
+}
+$('auto-devices').onchange = watchDevices;
+$('device-tools').ontoggle = watchDevices;
+document.addEventListener('visibilitychange', watchDevices);
 $('logs').onclick = () => send('showOutput');
 $('check-environment').onclick = () => send('checkEnvironment');
 $('list-devices').onclick = () => send('listDevices');
@@ -95,6 +113,7 @@ function resetCopyFeedback() {
 }
 function showDevices(data) {
   const select = $('device-select');
+  const selected = select.value;
   select.replaceChildren();
   const placeholder = document.createElement('option');
   placeholder.value = '';
@@ -109,10 +128,17 @@ function showDevices(data) {
     select.append(option);
   }
   select.disabled = !data.report.devices.length;
+  $('device-notes').textContent = data.report.notes.join('\n');
+  if (
+    selected &&
+    data.report.devices.some((device) => device.id === selected)
+  ) {
+    select.value = selected;
+    return;
+  }
   $('device-caps').value = '';
   $('copy-caps').disabled = true;
   $('open-device').disabled = true;
-  $('device-notes').textContent = data.report.notes.join('\n');
 }
 
 function showCapabilities(data) {
@@ -240,6 +266,18 @@ function showServer(data) {
 function showNotice(data) {
   $('notice').textContent = data.text;
   $('notice').dataset.level = data.level;
+  const recovery = $('recovery');
+  recovery.replaceChildren();
+  for (const { label, type } of data.actions ?? []) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.onclick = () => {
+      recovery.replaceChildren();
+      send(type);
+    };
+    recovery.append(button);
+  }
+  if (data.actions?.length) $('notice').scrollIntoView({ block: 'nearest' });
 }
 
 const messageHandlers = {

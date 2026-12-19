@@ -109,6 +109,52 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       { timeout: 10000 },
     );
     assert.ok((await state.innerText()).includes(serverUrl));
+    await frame
+      .page()
+      .locator('.statusbar-item')
+      .filter({ hasText: /Appium.*(Connected|接続済み)/ })
+      .first()
+      .waitFor({ timeout: 5000 });
+    console.log('PASS status bar reports the connected test server');
+    assert.ok(await frame.locator('#auto-devices').isChecked());
+    const selection = await frame.evaluate(() => {
+      const select = document.querySelector('#device-select');
+      const caps = document.querySelector('#device-caps');
+      const update = (ids) =>
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              type: 'devices',
+              report: {
+                devices: ids.map((id) => ({
+                  id,
+                  name: id,
+                  platform: 'Android',
+                  state: 'device',
+                  udid: id,
+                })),
+                notes: [],
+              },
+            },
+          }),
+        );
+      update(['A']);
+      select.value = 'A';
+      caps.value = 'sample';
+      update(['A', 'B']);
+      const retained = [select.value, caps.value];
+      update(['B']);
+      return [
+        ...retained,
+        select.value,
+        caps.value,
+        document.querySelector('#open-device').disabled,
+      ];
+    });
+    assert.deepEqual(selection, ['A', 'sample', '', '', true]);
+    console.log(
+      'PASS device refresh retains selection until the selected device disappears',
+    );
     await frame.locator('#profiles').click();
     const picker = frame
       .page()

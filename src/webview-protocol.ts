@@ -23,6 +23,11 @@ export const launcherMessageTypes = [
   'checkEnvironment',
   'ready',
   'stopServer',
+  'pollDevices',
+  'switchTab',
+  'exportLogs',
+  'setupWizard',
+  'manageTrust',
   'showOutput',
   'discoverySettings',
   'storageSettings',
@@ -49,6 +54,7 @@ type DeviceMessageType = Extract<
 type AttachMessageType = Extract<LauncherMessageType, 'attachSession'>;
 
 export type LauncherMessage =
+  | { type: 'startServer' | 'selectDevice'; serverUrl: string }
   | { type: 'openDevice'; deviceId: string; serverUrl: string }
   | { type: DeviceMessageType; deviceId: string }
   | { type: AttachMessageType; serverUrl: string; sessionId: string }
@@ -122,6 +128,11 @@ export function parseLauncherMessage(
     case 'storageSettings':
     case 'clearAllSettings':
     case 'discoverySettings':
+    case 'pollDevices':
+    case 'switchTab':
+    case 'exportLogs':
+    case 'setupWizard':
+    case 'manageTrust':
     case 'showOutput':
       return { type: value.type };
     default:

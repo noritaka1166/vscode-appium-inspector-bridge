@@ -10,5 +10,13 @@
   "command.paste.title": "Appium Inspector Bridge: 貼り付け",
   "command.copy.title": "Appium Inspector Bridge: コピー",
   "command.workspace.title": "Appium Inspector Bridge: ワークスペースで開く",
-  "command.open.title": "Appium Inspector Bridge: 開く"
+  "command.open.title": "Appium Inspector Bridge: 開く",
+  "command.startServer.title": "Appium Inspector Bridge: Server を起動",
+  "command.stopServer.title": "Appium Inspector Bridge: Server を停止",
+  "command.selectDevice.title": "Appium Inspector Bridge: 端末を選択して開く",
+  "command.switchTab.title": "Appium Inspector Bridge: Inspector タブを切り替え",
+  "command.exportLogs.title": "Appium Inspector Bridge: マスキング済みログを保存",
+  "command.serverProfiles.title": "Appium Inspector Bridge: 接続先を管理",
+  "command.setupWizard.title": "Appium Inspector Bridge: 初回セットアップ",
+  "command.reconnect.title": "Appium Inspector Bridge: 再接続"
 }

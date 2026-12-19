@@ -67,7 +67,7 @@ To use an existing server, select **Open Running Inspector**. If the server was 
 
 ### Server profiles
 
-Enter a local server URL and choose **Save or Switch Server** to give it a name. Use the same button to select, add or delete profiles. Names and URLs are stored in local VS Code extension state. Switching checks the new endpoint and leaves existing Inspector tabs connected to their original servers.
+Enter a local server URL and choose **Save or Switch Server** to give it a name. Use the same button to select, add, rename, edit URLs, reorder or delete profiles. Names and URLs are stored in local VS Code extension state. Switching checks the new endpoint and leaves existing Inspector tabs connected to their original servers.
 
 ### Attach to a running session
 
@@ -83,7 +83,18 @@ Appium 3 protects the session list behind its `session_discovery` insecure featu
 
  For an externally started local server, add `--allow-insecure=*:session_discovery` to its start command. This makes session metadata visible to local clients, so do not use it on an untrusted network interface.
 
+### Commands and connection status
+
+Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** checks the environment, guides installation and offers to launch Inspector. Run the suggested driver command in a terminal.
+
+- Click the connection indicator in the status bar to open the sidebar. A connected server may still be unable to start a session.
+- **Start Server** checks the selected endpoint and starts Appium if needed without opening Inspector. **Stop Server** only stops an extension-managed server.
+- Use **Select Device and Open**, **Switch Inspector Tab**, **Manage Server Profiles** or **Reconnect** to move between devices and servers.
+- Errors include recovery actions. **Export Redacted Logs** saves recent output from the current extension host. Review the file before sharing.
+
 ## Devices and capabilities
+
+In trusted workspaces, the device list refreshes every five seconds while its section is visible. Uncheck the refresh option to pause. Disconnecting the selected device clears the selection and JSON preview.
 
 Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists ready Android devices and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
 

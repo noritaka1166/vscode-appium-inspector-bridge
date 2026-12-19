@@ -80,7 +80,15 @@ test('official-only launcher and failed connection clears loading', async () => 
       };
     },
   });
-  exports.activate({ subscriptions: [], extensionUri: 'extension' });
+  vscode.window.showQuickPick = async (items) => items[0];
+  exports.activate({
+    subscriptions: [],
+    extensionUri: 'extension',
+    globalState: {
+      get: () => [{ name: 'device', url: 'http://localhost:4730' }],
+    },
+  });
+  await commands.get('appiumInspectorBridge.serverProfiles')();
   const view = webview();
   provider.resolveWebviewView({ webview: view, onDidDispose() {} });
   assert.match(view.html, /公式 Inspector/);
@@ -95,6 +103,12 @@ test('official-only launcher and failed connection clears loading', async () => 
   );
   await receive({ type: 'ready' });
   assert.ok(events.some((m) => m.type === 'server' && !m.running));
+  assert.ok(
+    events.some(
+      (m) =>
+        m.type === 'profileSelected' && m.serverUrl === 'http://localhost:4730',
+    ),
+  );
   fail = true;
   await receive({ type: 'openOfficial', serverUrl: 'http://127.0.0.1:4723' });
   assert.ok(events.some((m) => m.type === 'notice' && m.level === 'error'));

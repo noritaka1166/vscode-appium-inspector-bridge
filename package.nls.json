@@ -10,5 +10,13 @@
   "command.paste.title": "Appium Inspector Bridge: Paste",
   "command.copy.title": "Appium Inspector Bridge: Copy",
   "command.workspace.title": "Appium Inspector Bridge: Open Workspace",
-  "command.open.title": "Appium Inspector Bridge: Open"
+  "command.open.title": "Appium Inspector Bridge: Open",
+  "command.startServer.title": "Appium Inspector Bridge: Start Server",
+  "command.stopServer.title": "Appium Inspector Bridge: Stop Server",
+  "command.selectDevice.title": "Appium Inspector Bridge: Select Device and Open",
+  "command.switchTab.title": "Appium Inspector Bridge: Switch Inspector Tab",
+  "command.exportLogs.title": "Appium Inspector Bridge: Export Redacted Logs",
+  "command.serverProfiles.title": "Appium Inspector Bridge: Manage Server Profiles",
+  "command.setupWizard.title": "Appium Inspector Bridge: Setup Wizard",
+  "command.reconnect.title": "Appium Inspector Bridge: Reconnect"
 }

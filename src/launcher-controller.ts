@@ -14,6 +14,11 @@ export class LauncherController {
     private readonly loadingLabel: (
       message: LauncherMessage,
     ) => string | undefined,
+    private readonly onError?: (
+      message: LauncherMessage,
+      text: string,
+      cause: unknown,
+    ) => void,
   ) {}
 
   get isBusy(): boolean {
@@ -32,7 +37,8 @@ export class LauncherController {
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       this.output.appendLine(text);
-      this.post({ type: 'notice', level: 'error', text });
+      if (this.onError) this.onError(message, text, error);
+      else this.post({ type: 'notice', level: 'error', text });
     } finally {
       this.activeOperations.delete(operation);
       if (label) {
@@ -50,6 +56,9 @@ export class LauncherController {
 
   private operationKey(message: LauncherMessage): string {
     switch (message.type) {
+      case 'pollDevices':
+      case 'listDevices':
+        return 'devices';
       case 'deviceCapabilities':
       case 'copyCapabilities':
         return `${message.type}:${message.deviceId}`;
@@ -58,6 +67,8 @@ export class LauncherController {
       case 'pollSessions':
       case 'listSessions':
         return `sessions:${message.serverUrl}`;
+      case 'startServer':
+      case 'selectDevice':
       case 'openDevice':
       case 'startOfficial':
         return 'startOfficial';
