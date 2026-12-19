@@ -2,6 +2,8 @@ import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { createServer, request } from 'node:http';
 
+import { validateLocalServerUrl } from './official';
+
 // A loopback-only relay injects the clipboard adapter without changing installed plugin files.
 export async function startInspectorProxy(
   upstream: URL,
@@ -9,6 +11,11 @@ export async function startInspectorProxy(
   bootstrap?: (token: string) => string,
   unavailableMessage = 'Could not connect to Appium Server.',
 ): Promise<{ url: URL; token: string; close(): void }> {
+  validateLocalServerUrl(upstream);
+  // Pin the socket destination before accepting requests. Do not resolve a request path as a URL.
+  const hostname = upstream.hostname === '[::1]' ? '::1' : '127.0.0.1';
+  const port = Number(upstream.port || 80);
+  const upstreamHost = upstream.host;
   const token = randomUUID();
   const server = createServer((req, res) => {
     const address = server.address();
@@ -24,13 +31,25 @@ export async function startInspectorProxy(
       res.writeHead(403).end();
       return;
     }
-    const target = new URL(req.url || '/', `http://${host}`);
-    if (target.origin !== `http://${host}`) {
+    const path = req.url;
+    if (
+      !path?.startsWith('/') ||
+      path.startsWith('//') ||
+      path.includes('\\')
+    ) {
+      res.writeHead(400).end();
+      return;
+    }
+    const target = new URL(path, `http://${host}`);
+    if (
+      target.origin !== `http://${host}` ||
+      target.pathname.startsWith('//')
+    ) {
       res.writeHead(403).end();
       return;
     }
     if (target.pathname === '/inspector') target.searchParams.delete('state');
-    const headers = { ...req.headers, host: upstream.host };
+    const headers = { ...req.headers, host: upstreamHost };
     delete headers.origin;
     // The local Inspector URL can contain the selected device's capabilities.
     delete headers.referer;
@@ -45,8 +64,13 @@ export async function startInspectorProxy(
       res.destroy();
     };
     const forward = request(
-      new URL(target.pathname + target.search, upstream.origin),
-      { method: req.method, headers },
+      {
+        hostname,
+        port,
+        path: target.pathname + target.search,
+        method: req.method,
+        headers,
+      },
       (incoming) => {
         incoming.once('error', failRelay);
         const responseHeaders = { ...incoming.headers };

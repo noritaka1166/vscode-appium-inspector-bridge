@@ -87,8 +87,7 @@ export function webviewText(language?: string): UiText {
       };
 }
 
-export function parseServerUrl(server: string): URL {
-  const url = new URL(server);
+export function validateLocalServerUrl(url: URL): void {
   if (
     url.protocol !== 'http:' ||
     !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
@@ -104,6 +103,11 @@ export function parseServerUrl(server: string): URL {
       ),
     );
   }
+}
+
+export function parseServerUrl(server: string): URL {
+  const url = new URL(server);
+  validateLocalServerUrl(url);
   // URL strips an explicit HTTP port 80. Only default an omitted port.
   if (!url.port && !/^http:\/\/[^/?#]+:0*80(?:[/?#]|$)/i.test(server.trim()))
     url.port = '4723';

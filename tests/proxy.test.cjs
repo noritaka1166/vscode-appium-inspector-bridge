@@ -66,3 +66,46 @@ test('relay injects only Inspector HTML, forwards session bodies, rejects other 
     await new Promise((resolve) => upstream.close(resolve));
   }
 });
+
+test('relay validates its upstream before listening', async () => {
+  for (const url of [
+    'https://localhost:4723/inspector',
+    'http://example.invalid/inspector',
+    'http://user:pass@localhost:4723/inspector',
+  ]) {
+    await assert.rejects(startInspectorProxy(new URL(url), ''));
+  }
+});
+
+test('relay pins the selected server and forwards only a local path and query', async (t) => {
+  const seen = [];
+  const upstream = http.createServer((req, res) => {
+    seen.push([req.headers.host, req.url]);
+    res.end('ok');
+  });
+  await new Promise((resolve, reject) => {
+    upstream.once('error', reject);
+    upstream.listen(0, '127.0.0.1', resolve);
+  });
+  t.after(() => upstream.close());
+  const address = `localhost:${upstream.address().port}`;
+  const endpoint = new URL(`http://${address}/inspector`);
+  const relay = await startInspectorProxy(endpoint, '');
+  t.after(() => relay.close());
+  endpoint.port = '1';
+  const path = '/wd/hub/status?detail=one%20two&lang=ja';
+  const response = await fetch(new URL(path, relay.url));
+  assert.equal(await response.text(), 'ok');
+  for (const invalid of ['//invalid-path', '/bad\\path']) {
+    const status = await new Promise((resolve, reject) => {
+      http
+        .get(relay.url, { path: invalid }, (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        })
+        .on('error', reject);
+    });
+    assert.equal(status, 400);
+  }
+  assert.deepEqual(seen, [[address, path]]);
+});
