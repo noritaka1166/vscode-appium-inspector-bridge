@@ -9,7 +9,7 @@ const {
   withAttachServer,
 } = require('../out/settings');
 
-function frame(values, port, device) {
+function frame(values, port, device, temporary = false) {
   let pageUrl = new URL(`http://127.0.0.1:${port}/inspector`);
   class Storage {
     constructor() {
@@ -37,6 +37,7 @@ function frame(values, port, device) {
         '__INSPECTOR_STORAGE__',
         JSON.stringify({
           values,
+          temporary,
           device,
           keys: settingKeys,
           token: 'test',
@@ -46,7 +47,7 @@ function frame(values, port, device) {
       .replace('__BRIDGE_LANGUAGE__', '"ja"'),
     {
       Storage,
-      window: { localStorage },
+      window: { sessionStorage: localStorage },
       URL,
       location: pageUrl,
       history: {
@@ -182,4 +183,79 @@ test('device opens an editable local session builder without starting or saving'
     device.caps,
   );
   assert.equal(messages.length, 0);
+});
+
+const normal = { temporary: false, capabilities: true };
+const { settingsPrefix } = require('../out/settings');
+const firstUrl = 'http://localhost:4723';
+const secondUrl = 'http://localhost:4725/wd/hub';
+
+function memoryStore() {
+  const data = new Map([['unrelated', 'keep']]);
+  const store = new InspectorSettingsStore({
+    keys: async () => [...data.keys()],
+    get: async (key) => data.get(key),
+    store: async (key, value) => data.set(key, value),
+    delete: async (key) => data.delete(key),
+  });
+  return { data, store };
+}
+
+test('deletion is ordered after pending writes and old tabs cannot resurrect settings', async () => {
+  const { data, store } = memoryStore();
+  const a = await store.open(firstUrl, normal);
+  const b = await store.open(secondUrl, normal);
+  const pending = a.save({ PREFERRED_THEME: '"dark"' });
+  const deletion = store.clear(firstUrl);
+  await Promise.all([
+    pending,
+    deletion,
+    a.save({ PREFERRED_LANGUAGE: '"ja"' }),
+  ]);
+  assert.ok(!data.has(settingsPrefix + firstUrl));
+  assert.deepEqual((await store.open(firstUrl, normal)).values, {});
+  await a.save({ PREFERRED_LANGUAGE: '"ja"' });
+  assert.ok(!data.has(settingsPrefix + firstUrl));
+  await b.save({ PREFERRED_LANGUAGE: '"ja"' });
+  assert.ok(data.has(settingsPrefix + secondUrl));
+  data.set(`${settingsPrefix}legacy`, 'bad JSON');
+  await store.clear();
+  await b.save({ PREFERRED_LANGUAGE: '"en"' });
+  assert.deepEqual([...data], [['unrelated', 'keep']]);
+});
+
+test('disabling capabilities preserves stored sets and still saves other preferences', async () => {
+  const { store } = memoryStore();
+  const a = await store.open(firstUrl, normal);
+  await a.save({ SAVED_SESSIONS: '[{"name":"phone"}]' });
+  store.invalidate();
+  await a.save({ SAVED_SESSIONS: null });
+  const b = await store.open(firstUrl, { ...normal, capabilities: false });
+  assert.deepEqual(b.values, {});
+  assert.ok(!b.keys.includes('SAVED_SESSIONS'));
+  assert.deepEqual(
+    await b.save({ SAVED_SESSIONS: '[]', PREFERRED_THEME: '"dark"' }),
+    { PREFERRED_THEME: '"dark"' },
+  );
+  assert.deepEqual((await store.open(firstUrl, normal)).values, {
+    SAVED_SESSIONS: '[{"name":"phone"}]',
+    PREFERRED_THEME: '"dark"',
+  });
+});
+
+test('temporary tabs never read or write SecretStorage', async () => {
+  const store = new InspectorSettingsStore({
+    get: assert.fail,
+    store: assert.fail,
+  });
+  const tab = await store.open(firstUrl, { ...normal, temporary: true });
+  assert.deepEqual(tab.values, {});
+  await tab.save({ SAVED_SESSIONS: '[]', PREFERRED_THEME: '"dark"' });
+});
+
+test('temporary frame keeps changes inside its own tab', () => {
+  const tab = frame({}, '51111', undefined, true);
+  tab.localStorage.setItem('PREFERRED_LANGUAGE', '"ja"');
+  assert.equal(tab.localStorage.getItem('PREFERRED_LANGUAGE'), '"ja"');
+  assert.equal(tab.messages.length, 0);
 });

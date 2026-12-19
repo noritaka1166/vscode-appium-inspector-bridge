@@ -25,6 +25,9 @@ export const launcherMessageTypes = [
   'stopServer',
   'showOutput',
   'discoverySettings',
+  'storageSettings',
+  'clearServerSettings',
+  'clearAllSettings',
 ] as const;
 
 type LauncherMessageType = (typeof launcherMessageTypes)[number];
@@ -36,6 +39,7 @@ type ServerMessageType = Extract<
   | 'reconnect'
   | 'listSessions'
   | 'pollSessions'
+  | 'clearServerSettings'
   | 'serverProfiles'
 >;
 type DeviceMessageType = Extract<
@@ -91,6 +95,7 @@ export function parseLauncherMessage(
       return typeof value.serverUrl === 'string'
         ? { type: value.type, serverUrl: value.serverUrl }
         : undefined;
+    case 'clearServerSettings':
     case 'pollSessions':
     case 'listSessions':
     case 'startOfficial':
@@ -114,6 +119,8 @@ export function parseLauncherMessage(
     case 'listDevices':
     case 'ready':
     case 'stopServer':
+    case 'storageSettings':
+    case 'clearAllSettings':
     case 'discoverySettings':
     case 'showOutput':
       return { type: value.type };

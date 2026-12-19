@@ -71,6 +71,15 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       { timeout: 10000 },
     );
     assert.ok(await frame.locator('#discovery-restart').isHidden());
+    await frame.locator('#storage summary').click();
+    await frame
+      .locator('#storage-state')
+      .filter({ hasText: /Temporary mode|一時利用/ })
+      .waitFor({ timeout: 10000 });
+    assert.ok(await frame.locator('#clear-server').isVisible());
+    assert.ok(await frame.locator('#clear-all').isVisible());
+    await frame.locator('#storage summary').click();
+    console.log('PASS temporary mode and storage controls');
     const state = frame.locator('#connection-state');
     assert.ok(await input.isVisible(), 'Server URL field is not visible');
     assert.equal(

@@ -32,6 +32,9 @@ function resetSessions() {
 }
 $('server-url').oninput = resetSessions;
 $('discovery-settings').onclick = () => send('discoverySettings');
+$('storage-settings').onclick = () => send('storageSettings');
+$('clear-server').onclick = () => send('clearServerSettings');
+$('clear-all').onclick = () => send('clearAllSettings');
 $('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
   vscode.setState({ serverUrl: $('server-url').value });
@@ -240,6 +243,9 @@ function showNotice(data) {
 }
 
 const messageHandlers = {
+  storageState: ({ text }) => {
+    $('storage-state').textContent = text;
+  },
   discovery: ({ status, restart }) => {
     $('discovery-state').textContent = status;
     $('discovery-restart').textContent = restart;

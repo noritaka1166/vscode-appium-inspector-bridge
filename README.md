@@ -94,6 +94,19 @@ Choose **Open Inspector for Selected Device** to start Appium Server if needed a
 
 Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT` if needed. iOS simulator listing uses `xcrun simctl` on macOS. No device is started and no application is installed by this feature.
 
+## Saved Inspector data
+
+Open **Saved Inspector Data** in the sidebar to check the current policy. Choose **Storage Settings and Temporary Mode** to change these user settings.
+
+| Setting | Default | Behavior |
+|---|---|---|
+| `appiumInspectorBridge.storage.persistCapabilities` | On | Turn off to skip loading and saving capability sets. Existing sets remain available when you turn it back on. |
+| `appiumInspectorBridge.storage.temporaryMode` | Off | Turn on to skip reading and writing all Inspector settings in SecretStorage. This takes precedence over capability persistence. Tabs are labeled Temporary. |
+
+Changing either setting stops writes from existing tabs. Reopen Inspector to apply the new policy. Temporary mode covers Inspector settings only. Server profiles, logs, clipboard access and Appium sessions are managed separately.
+
+Choose **Delete Data for Current URL** to target the Server URL field or **Delete Data for All Servers** for every endpoint. After confirmation, the extension permanently deletes saved capability sets, gestures, connection settings and preferences from SecretStorage. Named server profiles remain. Affected tabs in this window stop saving and may display old data until closed. Close tabs for the same servers in other VS Code windows first. If your VS Code version cannot list SecretStorage keys, delete one URL at a time or update VS Code.
+
 ## Settings and safety
 
 The extension replaces recognized passwords, access tokens, API keys, Authorization values, session IDs and device UDIDs with `[REDACTED]` in its Output channel. Unlabeled values or custom formats may remain. Review logs before sharing them in an issue. This does not change files written by Appium itself.

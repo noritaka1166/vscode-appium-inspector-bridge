@@ -34,7 +34,9 @@
     history.replaceState(history.state, '', url);
   }
   const keys = config.keys;
-  const storage = window.localStorage;
+  // Keep Inspector's working copy scoped to this tab. Only the host persists selected keys.
+  const storage = window.sessionStorage;
+  Object.defineProperty(window, 'localStorage', { value: storage });
   const proto = Storage.prototype;
   const set = proto.setItem,
     remove = proto.removeItem,
@@ -68,6 +70,7 @@
         );
       else remove.call(storage, key);
     }
+    if (config.temporary) return;
     function save(changed) {
       const values = {};
       for (const key of changed) {

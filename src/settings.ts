@@ -1,5 +1,11 @@
 import type * as vscode from 'vscode';
 
+export const settingsPrefix = 'appiumInspectorBridge.settings.v1:';
+export interface StoragePolicy {
+  temporary: boolean;
+  capabilities: boolean;
+}
+
 export const settingKeys = [
   'PREFERRED_LANGUAGE',
   'PREFERRED_THEME',
@@ -35,6 +41,66 @@ export interface LoadedSettings {
 /** Serializes SecretStorage writes and recovers safely from stale saved values. */
 export class InspectorSettingsStore {
   private writes: Promise<void> = Promise.resolve();
+  private readonly generations = new Map<string, symbol>();
+
+  // Invalidate open tabs before queueing deletion. They must never repopulate cleared data.
+  invalidate(key?: string): void {
+    if (key === undefined) this.generations.clear();
+    else this.generations.delete(key);
+  }
+
+  async clear(serverUrl?: string): Promise<void> {
+    const key =
+      serverUrl === undefined ? undefined : settingsPrefix + serverUrl;
+    this.invalidate(key);
+    const deletion = this.writes.then(async () => {
+      if (key) return this.secrets.delete(key);
+      const keys = await this.secrets.keys();
+      for (const name of keys) {
+        if (name.startsWith(settingsPrefix)) await this.secrets.delete(name);
+      }
+    });
+    this.writes = deletion.catch(() => undefined);
+    return deletion;
+  }
+
+  get canClearAll(): boolean {
+    return typeof this.secrets.keys === 'function';
+  }
+
+  async open(serverUrl: string, policy: StoragePolicy) {
+    const key = settingsPrefix + serverUrl;
+    const generation = this.generations.get(key) ?? Symbol();
+    this.generations.set(key, generation);
+    const current = () => this.generations.get(key) === generation;
+    const keys = policy.capabilities
+      ? settingKeys
+      : settingKeys.filter((name) => name !== 'SAVED_SESSIONS');
+    const loaded = policy.temporary
+      ? { values: {}, recovered: false }
+      : await this.load(key);
+    const visible = (values: Record<string, string>) =>
+      Object.fromEntries(
+        Object.entries(values).filter(([name]) => keys.includes(name)),
+      );
+    return {
+      current,
+      keys,
+      recovered: loaded.recovered,
+      values: current() ? visible(loaded.values) : {},
+      save: async (values: unknown) => {
+        if (!current() || policy.temporary) return;
+        if (!values || typeof values !== 'object' || Array.isArray(values))
+          throw new Error('Invalid Inspector settings');
+        const changes = Object.entries(values).filter(
+          ([name]) => policy.capabilities || name !== 'SAVED_SESSIONS',
+        );
+        if (!changes.length) return;
+        const saved = await this.save(key, Object.fromEntries(changes));
+        if (current()) return visible(saved);
+      },
+    };
+  }
 
   constructor(private readonly secrets: vscode.SecretStorage) {}
 

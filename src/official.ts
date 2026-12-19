@@ -268,6 +268,10 @@ export function launcherHtml(
         sessions: '起動中セッション',
         sessionHelp:
           '選択したセッションを新しい公式 Inspector タブへ接続します。',
+        storage: 'Inspectorの保存データ',
+        storageSettings: '保存設定・一時利用モード',
+        clearServer: '入力中の接続先のデータを削除',
+        clearAll: '全接続先のデータを削除',
         discoverySettings: 'セッション検出の設定',
         discoveryHelp:
           '一覧取得を有効にすると、他のローカルクライアントもセッションIDや端末情報を取得できます。外部起動のServerには適用されません。',
@@ -299,6 +303,10 @@ export function launcherHtml(
         sessions: 'Running Sessions',
         sessionHelp:
           'Attach the selected session in a new official Inspector tab.',
+        storage: 'Saved Inspector Data',
+        storageSettings: 'Storage Settings and Temporary Mode',
+        clearServer: 'Delete Data for Current URL',
+        clearAll: 'Delete Data for All Servers',
         discoverySettings: 'Session Discovery Settings',
         discoveryHelp:
           'Discovery lets other local clients read session IDs and device metadata. This setting does not affect external servers.',
@@ -382,6 +390,13 @@ export function launcherHtml(
         <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
         <button id="copy-caps" disabled>${labels.copyJson}</button>
         <p>${details.device}</p>
+      </details>
+      <details id="storage">
+        <summary>${labels.storage}</summary>
+        <p id="storage-state" role="status"></p>
+        <button id="storage-settings">${labels.storageSettings}</button>
+        <button id="clear-server">${labels.clearServer}</button>
+        <button id="clear-all">${labels.clearAll}</button>
       </details>
       <details id="environment" hidden>
         <summary>${labels.environment}</summary>

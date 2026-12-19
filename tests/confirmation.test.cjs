@@ -66,8 +66,12 @@ function host(
     },
     workspace: {
       getConfiguration: () => ({
-        get: (key) =>
-          key === 'sessionDiscovery.enabled' ? discovery : enabled,
+        get: (key, fallback) =>
+          key === 'sessionDiscovery.enabled'
+            ? discovery
+            : key === 'clipboard.enabled'
+              ? enabled
+              : fallback,
       }),
       onDidChangeConfiguration(cb) {
         change = cb;
@@ -206,7 +210,10 @@ function host(
     command: (name) => commands.get(`appiumInspectorBridge.${name}`)(),
     setEnabled: (value) => {
       enabled = value;
-      change({ affectsConfiguration: () => true });
+      change({
+        affectsConfiguration: (key) =>
+          key === 'appiumInspectorBridge.clipboard.enabled',
+      });
     },
     send: (message) => sidebar.receive(message),
     requests,

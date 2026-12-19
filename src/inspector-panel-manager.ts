@@ -5,7 +5,7 @@ import type { startInspectorProxy } from './inspector-proxy';
 import type { officialHtml } from './official';
 import {
   type InspectorSettingsStore,
-  settingKeys,
+  type StoragePolicy,
   withAttachServer,
 } from './settings';
 
@@ -28,6 +28,7 @@ export interface InspectorOptions {
 }
 
 interface InspectorPanelState {
+  current: () => boolean;
   relay: InspectorRelay;
   serverUrl: string;
 }
@@ -41,6 +42,7 @@ export interface InspectorPanelDependencies {
   createHtml: typeof officialHtml;
   post: Post;
   onAttachResult: (result: unknown, sessionId: string) => Promise<void>;
+  storagePolicy: () => StoragePolicy;
   clipboardEnabled: () => boolean;
   onInvalidSettings: () => void;
   onClipboardError: () => void;
@@ -56,6 +58,10 @@ export class InspectorPanelManager implements vscode.Disposable {
     private readonly dependencies: InspectorPanelDependencies,
     private readonly settings: InspectorSettingsStore,
   ) {}
+
+  get hasPanels(): boolean {
+    return this.panels.size > 0;
+  }
 
   active():
     | { panel: vscode.WebviewPanel; state: InspectorPanelState }
@@ -73,7 +79,7 @@ export class InspectorPanelManager implements vscode.Disposable {
   ): Promise<void> {
     if (reuseExisting) {
       for (const [panel, state] of this.panels) {
-        if (state.serverUrl === normalizedServerUrl) {
+        if (state.current() && state.serverUrl === normalizedServerUrl) {
           panel.reveal();
           return;
         }
@@ -102,8 +108,8 @@ export class InspectorPanelManager implements vscode.Disposable {
         'utf8',
       )
     ).replace('__BRIDGE_LANGUAGE__', JSON.stringify(language));
-    const settingsKey = `appiumInspectorBridge.settings.v1:${normalizedServerUrl}`;
-    const loaded = await this.settings.load(settingsKey);
+    const policy = this.dependencies.storagePolicy();
+    const loaded = await this.settings.open(normalizedServerUrl, policy);
     if (loaded.recovered) this.dependencies.onInvalidSettings();
     let values = attachSessionId
       ? withAttachServer(loaded.values, normalizedServerUrl)
@@ -115,8 +121,9 @@ export class InspectorPanelManager implements vscode.Disposable {
         storageAdapter.replace('__INSPECTOR_STORAGE__', () =>
           JSON.stringify({
             token,
-            keys: settingKeys,
-            values,
+            keys: loaded.keys,
+            temporary: policy.temporary || !loaded.current(),
+            values: loaded.current() ? values : {},
             device: device
               ? {
                   caps: deviceCapabilities(device),
@@ -131,7 +138,16 @@ export class InspectorPanelManager implements vscode.Disposable {
     const display = device ? `${device.platform} · ${device.name}` : label;
     const panel = this.dependencies.vscode.window.createWebviewPanel(
       'appiumInspectorBridge.official',
-      [display, 'Appium Inspector Bridge', upstream.host]
+      [
+        policy.temporary
+          ? language === 'ja'
+            ? '一時利用'
+            : 'Temporary'
+          : undefined,
+        display,
+        'Appium Inspector Bridge',
+        upstream.host,
+      ]
         .filter(Boolean)
         .join(' · '),
       this.panels.size
@@ -143,13 +159,17 @@ export class InspectorPanelManager implements vscode.Disposable {
         localResourceRoots: [],
       },
     );
-    this.panels.set(panel, { relay, serverUrl: normalizedServerUrl });
+    this.panels.set(panel, {
+      current: loaded.current,
+      relay,
+      serverUrl: normalizedServerUrl,
+    });
     let pendingAttach = attachSessionId;
     panel.webview.onDidReceiveMessage(async (message: InspectorMessage) => {
       if (message?.bridge !== relay.token) return;
       if (message.type === 'saveSettings') {
         try {
-          values = await this.settings.save(settingsKey, message.values);
+          values = (await loaded.save(message.values)) ?? values;
         } catch {
           this.dependencies.onInvalidSettings();
         }

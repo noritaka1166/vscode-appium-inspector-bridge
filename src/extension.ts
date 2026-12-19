@@ -141,6 +141,77 @@ async function confirmDiscovery(): Promise<boolean> {
   return discoveryEnabled();
 }
 
+function storagePolicy() {
+  const config = vscode.workspace.getConfiguration(
+    'appiumInspectorBridge.storage',
+  );
+  return {
+    temporary: config.get<boolean>('temporaryMode', false),
+    capabilities: config.get<boolean>('persistCapabilities', true),
+  };
+}
+
+function showStorageState(): void {
+  const { temporary, capabilities } = storagePolicy();
+  const text = temporary
+    ? t(
+        '一時利用中です。Inspector設定の読み込み・保存は行いません。',
+        'Temporary mode. Inspector settings are not loaded or saved.',
+      )
+    : capabilities
+      ? t(
+          '接続先ごとにInspector設定とCapabilitiesを保存します。',
+          'Inspector settings and capabilities are saved per URL.',
+        )
+      : t(
+          'Capabilitiesを除くInspector設定を保存します。',
+          'Inspector settings are saved except for capabilities.',
+        );
+  post({ type: 'storageState', text });
+}
+
+async function clearInspectorSettings(rawUrl?: string): Promise<void> {
+  const url = rawUrl === undefined ? undefined : normalizeServerUrl(rawUrl);
+  if (!url && !settings.canClearAll)
+    throw new Error(
+      t(
+        '一括削除にはVS Codeの更新が必要です。接続先ごとの削除も利用できます。',
+        'Update VS Code to delete all data or delete one URL at a time.',
+      ),
+    );
+  const confirm = t('削除する', 'Delete');
+  const title = url
+    ? t(
+        `${url} のInspector保存データを削除しますか？`,
+        `Delete saved Inspector data for ${url}?`,
+      )
+    : t(
+        '全接続先のInspector保存データを削除しますか？',
+        'Delete saved Inspector data for all servers?',
+      );
+  const choice = await vscode.window.showWarningMessage(
+    title,
+    {
+      modal: true,
+      detail: t(
+        'Capabilities、ジェスチャー、接続設定、表示設定を削除します。元に戻せません。接続先プロファイルと実行中のセッションは残ります。対象のタブでは保存を停止します。',
+        'Deletes capability sets, gestures, connection settings and preferences permanently. Profiles and active sessions remain. Affected open tabs will stop saving.',
+      ),
+    },
+    confirm,
+  );
+  if (choice !== confirm) return;
+  await settings.clear(url);
+  post({
+    type: 'notice',
+    level: 'success',
+    text: t(
+      '保存データを削除しました。対象のInspectorタブを開き直してください。',
+      'Saved data deleted. Reopen the affected Inspector tabs.',
+    ),
+  });
+}
+
 function clipboardEnabled(): boolean {
   return vscode.workspace
     .getConfiguration('appiumInspectorBridge')
@@ -197,6 +268,7 @@ export function activate(context: vscode.ExtensionContext): void {
       createHtml: officialHtml,
       post,
       onAttachResult: postAttachResult,
+      storagePolicy,
       clipboardEnabled,
       onInvalidSettings: () =>
         void vscode.window.showErrorMessage(
@@ -231,6 +303,17 @@ export function activate(context: vscode.ExtensionContext): void {
     connectionMonitor,
     appiumServer,
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('appiumInspectorBridge.storage')) {
+        settings.invalidate();
+        showStorageState();
+        if (inspectorPanels.hasPanels)
+          void vscode.window.showInformationMessage(
+            t(
+              '保存設定を変更しました。開いているInspectorタブは保存を停止しました。新しい設定を使うにはタブを開き直してください。',
+              'Open Inspector tabs have stopped saving. Reopen them to use the new storage settings.',
+            ),
+          );
+      }
       if (event.affectsConfiguration(discoveryKey)) showDiscoveryState();
       if (event.affectsConfiguration('appiumInspectorBridge.clipboard.enabled'))
         post({ type: 'clipboardState', enabled: clipboardEnabled() });
@@ -337,6 +420,7 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
     return true;
   }
   if (message.type !== 'ready') return false;
+  showStorageState();
   showDiscoveryState();
   post({ type: 'clipboardState', enabled: clipboardEnabled() });
   post({
@@ -359,6 +443,16 @@ async function dispatchMessage(
   switch (message.type) {
     case 'listDevices':
       return loadDevices();
+    case 'clearServerSettings':
+      return clearInspectorSettings(message.serverUrl);
+    case 'clearAllSettings':
+      return clearInspectorSettings();
+    case 'storageSettings':
+      await vscode.commands.executeCommand(
+        'workbench.action.openSettings',
+        'appiumInspectorBridge.storage',
+      );
+      return;
     case 'discoverySettings':
       await vscode.commands.executeCommand(
         'workbench.action.openSettings',

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 test('extension persists hidden-panel settings in secrets and reloads after activation', async () => {
   const data = new Map();
   let writeCount = 0;
-  function host() {
+  function host(approve = false) {
     let provider, panel, bootstrap;
     const messages = [];
     const webview = () => ({
@@ -34,6 +34,11 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
             webview: webview(),
             onDidDispose() {},
           }),
+        showWarningMessage: async (title, options, action) => {
+          assert.equal(options.modal, true);
+          messages.push(title);
+          return approve ? action : undefined;
+        },
         showErrorMessage: (m) => messages.push(m),
       },
       commands: { registerCommand() {} },
@@ -79,6 +84,8 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
       subscriptions: [],
       secrets: {
         get: async (key) => data.get(key),
+        keys: async () => [...data.keys()],
+        delete: async (key) => data.delete(key),
         store: async (key, value) => {
           writeCount++;
           await Promise.resolve();
@@ -89,6 +96,7 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
     const view = webview();
     provider.resolveWebviewView({ webview: view, onDidDispose() {} });
     return {
+      send: (message) => view.receive(message),
       open: (url) => view.receive({ type: 'openOfficial', serverUrl: url }),
       receive: (m) => panel.webview.receive(m),
       config: () => JSON.parse(bootstrap('secret-token')),
@@ -122,5 +130,23 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
   const different = host();
   await different.open('http://127.0.0.1:4725');
   assert.deepEqual(different.config().values, {});
+  await different.send({ type: 'clearAllSettings' });
+  assert.equal(data.size, 1);
   await different.stop();
+  const confirmed = host(true);
+  await confirmed.open('http://127.0.0.1:4723');
+  await confirmed.send({
+    type: 'clearServerSettings',
+    serverUrl: 'http://127.0.0.1:4723/',
+  });
+  assert.match(confirmed.messages[0], /127.0.0.1:4723/);
+  await confirmed.receive(payload);
+  assert.deepEqual(confirmed.config().values, {});
+  assert.equal(data.size, 0);
+  await confirmed.open('http://127.0.0.1:4725');
+  await confirmed.receive(payload);
+  assert.equal(data.size, 1);
+  await confirmed.send({ type: 'clearAllSettings' });
+  assert.equal(data.size, 0);
+  await confirmed.stop();
 });

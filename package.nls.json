@@ -1,6 +1,8 @@
 {
   "configuration.clipboard.enabled": "Allow the extension to use the clipboard for Inspector, session IDs, capabilities and driver commands.",
   "configuration.sessionDiscovery.enabled": "Allow local clients to list session IDs and metadata on extension-managed Appium servers. Restart the managed server to apply changes.",
+  "configuration.storage.persistCapabilities": "Load and save Inspector capability sets. Turning this off preserves existing sets. Reopen Inspector after changing this setting.",
+  "configuration.storage.temporaryMode": "Open Inspector tabs without reading or saving Inspector settings. Reopen Inspector after changing this setting.",
   "extension.displayName": "Appium Inspector Bridge",
   "extension.description": "Unofficial VS Code bridge for the official Appium Inspector—inspect Android and iOS sessions, start local Appium, and build capabilities.",
   "viewsContainer.title": "Appium Inspector Bridge",
