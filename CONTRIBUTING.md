@@ -1,0 +1,115 @@
+# Contributing to Appium Inspector Bridge
+
+[日本語の手順](#日本語)
+
+## Report a problem or suggest a feature
+
+Search the [issues](https://github.com/noritaka1166/vscode-appium-inspector-bridge/issues) first. For a bug, include the OS, VS Code and extension versions, Appium and Inspector plugin versions, how the server was started, and steps to reproduce the problem. See [SUPPORT.md](SUPPORT.md) for details. Remove credentials, session IDs, and other private information from logs and screenshots. Report potential security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## Set up the project
+
+Install Git, Node.js 24.x and npm (see [.nvmrc](.nvmrc)), and VS Code 1.96 or later. Fork and clone the repository, then run:
+
+```sh
+git switch -c my-change
+npm ci --ignore-scripts
+npm test
+```
+
+The tests compile TypeScript and include a local HTTP server. Manual testing of Inspector connections also requires Appium 3, the official Inspector plugin, and the relevant driver; see the [README](README.md#requirements).
+
+## Debug in VS Code
+
+1. Open the project in VS Code, select **Appium Inspector Lite をデバッグ起動** in Run and Debug, and press F5. The launch task compiles the extension and opens an Extension Development Host.
+2. In the new window, open the Appium Inspector Bridge activity bar view. To check an Inspector connection, prepare a local Appium Server and the official Inspector plugin as described in the [README](README.md).
+3. Set breakpoints in `src/`. After changing TypeScript, rebuild and restart the debug session. The `npm run watch` command can rebuild automatically.
+
+## Check changes
+
+Run the same checks as [CI](.github/workflows/ci.yml):
+
+```sh
+npm run check
+npm run check:l10n
+npm test
+npm run test:integration
+npm run package
+```
+
+`check` runs Biome; `check:l10n` validates translation keys and runtime message placeholders. The unit tests compile the extension. The integration tests launch VS Code using an isolated temporary profile and workspace; they download stable VS Code on first use unless `VSCODE_EXECUTABLE_PATH` points to an existing executable. On headless Linux, run `xvfb-run -a npm run test:integration`. Packaging creates a local VSIX.
+
+CI runs on Ubuntu, Windows, and macOS. Add or update tests for behavior changes. Keep `package.nls.json` and `package.nls.ja.json` in sync, and update both [README.md](README.md) and [README.ja.md](README.ja.md) for user-facing changes. Do not commit generated `out/`, `.vscode-test/`, or VSIX files.
+
+## Open a pull request
+
+Target `main`, explain the change, link related issues, and list the checks you ran. Review [SECURITY.md](SECURITY.md) when modifying security-sensitive behavior.
+
+## Release a version (maintainers)
+
+1. Update the package and lockfile versions with `npm version patch --no-git-tag-version` (or `minor` or `major`), update [CHANGELOG.md](CHANGELOG.md), and merge the changes into `main`.
+2. On the intended release commit, run the following in Bash or Zsh. **Pushing the tag starts the release workflow, which publishes a GitHub Release after validation and CI succeed.**
+
+```sh
+tag="v$(node -p "require('./package.json').version")"
+git tag -a "$tag" -m "$tag"
+git push origin "refs/tags/$tag"
+```
+
+The [release workflow](.github/workflows/release.yml) checks that the tag matches `package.json`, runs CI on all three platforms, and attaches the tested Ubuntu VSIX to a GitHub Release with generated notes. Publishing to the VS Code Marketplace is separate and is not performed by this workflow.
+
+## 日本語
+
+### 不具合の報告・機能の提案
+
+まず [Issue](https://github.com/noritaka1166/vscode-appium-inspector-bridge/issues) で類似の報告を検索してください。不具合の報告には、OS、VS Code・拡張機能・Appium・Inspector プラグインのバージョン、サーバーの起動方法、再現手順を添えてください。詳細は [SUPPORT.md](SUPPORT.md) を参照してください。ログや画像から認証情報、セッション ID などの非公開情報を取り除き、セキュリティ上の問題は [SECURITY.md](SECURITY.md) の手順に従って非公開で報告してください。
+
+### 開発環境の準備
+
+Git、Node.js 24.x と npm（[.nvmrc](.nvmrc) 参照）、VS Code 1.96 以降を用意します。リポジトリをフォークしてクローンし、次のコマンドを実行します。
+
+```sh
+git switch -c my-change
+npm ci --ignore-scripts
+npm test
+```
+
+テストでは TypeScript をコンパイルし、ローカル HTTP サーバーを使用します。Inspector への接続を手動で試す場合は、Appium 3、公式 Inspector プラグイン、対象プラットフォームのドライバーも必要です。[README の必要環境](README.ja.md#必要環境)を参照してください。
+
+### VS Code でデバッグする
+
+1. プロジェクトを VS Code で開き、「実行とデバッグ」から **Appium Inspector Lite をデバッグ起動** を選んで F5 を押します。起動タスクが拡張機能をコンパイルし、拡張機能開発ホストを開きます。
+2. 新しいウィンドウのアクティビティバーから Appium Inspector Bridge を開きます。Inspector 接続を確認する場合は、[README](README.ja.md) に従ってローカル Appium Server と公式 Inspector プラグインを準備してください。
+3. `src/` にブレークポイントを設定します。TypeScript を変更したら再ビルドしてデバッグを再起動してください。`npm run watch` で自動ビルドもできます。
+
+### 変更を検証する
+
+[CI](.github/workflows/ci.yml) と同じチェックを実行します。
+
+```sh
+npm run check
+npm run check:l10n
+npm test
+npm run test:integration
+npm run package
+```
+
+`check` は Biome、`check:l10n` は翻訳キーと実行時メッセージの差し込み値を確認します。単体テストは拡張機能をコンパイルしてから実行します。統合テストは一時的な専用プロファイルとワークスペースで VS Code を起動します。初回は安定版 VS Code をダウンロードしますが、`VSCODE_EXECUTABLE_PATH` に既存の実行ファイルを指定することもできます。画面のない Linux では `xvfb-run -a npm run test:integration` を実行してください。パッケージ作成ではローカルに VSIX が生成されます。
+
+CI は Ubuntu、Windows、macOS で実行します。動作を変更する場合はテストを追加・更新してください。`package.nls.json` と `package.nls.ja.json` を同期し、利用者に影響する変更は [README.md](README.md) と [README.ja.md](README.ja.md) の両方に反映してください。生成された `out/`、`.vscode-test/`、VSIX はコミットしないでください。
+
+### プルリクエストを作成する
+
+`main` を対象に、変更内容、関連する Issue、実行したチェックを記載してください。セキュリティに関わる動作を変更する場合は [SECURITY.md](SECURITY.md) も確認してください。
+
+### リリース手順（メンテナー向け）
+
+1. `npm version patch --no-git-tag-version`（必要に応じて `minor` または `major`）でパッケージとロックファイルのバージョンを更新し、[CHANGELOG.md](CHANGELOG.md) を更新して `main` にマージします。
+2. 公開対象のコミットで以下を Bash または Zsh から実行します。**タグを push するとリリースワークフローが開始し、検証と CI の成功後に GitHub Release が公開されます。**
+
+```sh
+tag="v$(node -p "require('./package.json').version")"
+git tag -a "$tag" -m "$tag"
+git push origin "refs/tags/$tag"
+```
+
+[リリースワークフロー](.github/workflows/release.yml) はタグと `package.json` のバージョンを照合し、3 環境で CI を実行します。成功後、Ubuntu で検証した VSIX と自動生成したリリースノートを GitHub Release に添付します。VS Code Marketplace への公開は別途行う必要があります。
