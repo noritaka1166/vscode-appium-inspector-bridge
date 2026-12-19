@@ -27,7 +27,7 @@ function setup({ trusted = true, reachable = false, canStart = false } = {}) {
       },
     },
     workspace: {
-      getConfiguration: () => ({ get: () => true }),
+      getConfiguration: () => ({ get: (_, fallback) => fallback }),
       onDidChangeConfiguration() {},
       isTrusted: trusted,
     },

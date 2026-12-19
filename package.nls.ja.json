@@ -1,5 +1,6 @@
 {
   "configuration.clipboard.enabled": "Inspector、セッションID、Capabilities、ドライバーコマンドで拡張機能のクリップボード連携を許可します。",
+  "configuration.sessionDiscovery.enabled": "拡張機能が起動するAppium Serverで、他のローカルクライアントにもセッションIDと端末情報の一覧取得を許可します。変更にはServerの再起動が必要です。",
   "extension.displayName": "Appium Inspector Bridge",
   "extension.description": "公式 Appium Inspector をVS Code内で使う非公式ブリッジ。Android／iOSセッションの確認、ローカルAppium起動、Capabilities作成を支援します。",
   "viewsContainer.title": "Appium Inspector Bridge",

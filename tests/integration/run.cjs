@@ -65,6 +65,12 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       { timeout: 10000 },
     );
     console.log('PASS disabled clipboard integration hides the copy action');
+    await frame.waitForFunction(
+      () => document.querySelector('#discovery-state')?.textContent.length > 0,
+      null,
+      { timeout: 10000 },
+    );
+    assert.ok(await frame.locator('#discovery-restart').isHidden());
     const state = frame.locator('#connection-state');
     assert.ok(await input.isVisible(), 'Server URL field is not visible');
     assert.equal(

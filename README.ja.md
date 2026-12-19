@@ -60,7 +60,7 @@ Windowsの標準的なNode.js環境で使われる npm の `.cmd` ランチャ�
 
 1. Activity Barの **Appium Inspector** を開くか、`⌘⌥A`（Windows/Linuxは `Ctrl+Alt+A`）を押します。
 2. 初回は **Initial Setup / 初回セットアップ** から公式プラグインを導入します。
-3. **Start and Open Official Inspector / 起動して公式 Inspector を開く** を選ぶと、`--use-plugins=inspector` とセッション検出を有効にしてAppiumを起動し、`/inspector` をエディタータブに開きます。
+3. **Start and Open Official Inspector / 起動して公式 Inspector を開く** を選ぶと、`--use-plugins=inspector` を指定してAppiumを起動し、`/inspector` をエディタータブに開きます。
 4. Capabilitiesとセッションの開始・終了は公式Inspector内で操作します。
 
 既存サーバーには **Open Running Inspector / 起動済みのInspectorを開く** で接続できます。`/wd/hub` などのbase pathを使う場合もUIは `/inspector` にあります。実際のbase pathは公式InspectorのServer Detailsに設定してください。
@@ -79,7 +79,9 @@ Windowsの標準的なNode.js環境で使われる npm の `.cmd` ランチャ�
 
 貼り付けはInspectorタブでVS Codeの貼り付けコマンド（Macは `⌘V`、その他は `Ctrl+V`）を実行したときにだけクリップボードを読み取ります。ユーザー設定の `appiumInspectorBridge.clipboard.enabled` をオフにすると、Inspector、セッションID、Capabilities、ドライバーコマンドを含む拡張機能のコピー・貼り付け連携が停止します。既定はオンです。
 
-Appium 3ではセッション一覧の取得に `session_discovery` の有効化が必要です。拡張機能が起動するサーバーではループバック接続に限り自動で有効になります。外部から起動するローカルサーバーは `--allow-insecure=*:session_discovery` を付けて起動してください。この設定によりローカルクライアントからセッションのメタデータが見えるため、信頼できないネットワークインターフェースでは使用しないでください。
+Appium 3ではセッション一覧の取得に `session_discovery` の有効化が必要です。拡張機能が起動するServerでは既定で無効です。**起動中セッション → セッション検出の設定** からユーザー設定 `appiumInspectorBridge.sessionDiscovery.enabled` をオンにしてください。初めて有効にして起動するときに確認が表示されます。サイドバーには起動時の設定と再起動の要否が表示されます。変更を反映するには実行中のセッションを終了し、Serverを停止してから起動し直してください。自動再起動は行いません。
+
+外部から起動するローカルサーバーは `--allow-insecure=*:session_discovery` を付けて起動してください。この設定によりローカルクライアントからセッションのメタデータが見えるため、信頼できないネットワークインターフェースでは使用しないでください。
 
 ## 端末とCapabilities
 

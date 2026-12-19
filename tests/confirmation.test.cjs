@@ -12,6 +12,9 @@ function host(
 ) {
   const clipboard = [],
     commands = new Map();
+  const launches = [],
+    state = new Map();
+  let discovery = false;
   let enabled = true,
     change,
     reads = 0;
@@ -62,7 +65,10 @@ function host(
       },
     },
     workspace: {
-      getConfiguration: () => ({ get: () => enabled }),
+      getConfiguration: () => ({
+        get: (key) =>
+          key === 'sessionDiscovery.enabled' ? discovery : enabled,
+      }),
       onDidChangeConfiguration(cb) {
         change = cb;
       },
@@ -150,7 +156,8 @@ function host(
         };
       if (name === 'node:child_process')
         return {
-          spawn: () => {
+          spawn: (_, args) => {
+            launches.push(args);
             spawned = true;
             return child;
           },
@@ -171,6 +178,10 @@ function host(
   });
   exports.activate({
     subscriptions: [],
+    globalState: {
+      get: (key) => state.get(key),
+      update: async (key, value) => state.set(key, value),
+    },
     extensionUri: 'extension',
     secrets: { get: async () => undefined },
   });
@@ -179,6 +190,15 @@ function host(
   return {
     events,
     logs,
+    launches,
+    setDiscovery(value) {
+      discovery = value;
+      change({
+        affectsConfiguration: (key) =>
+          key === 'appiumInspectorBridge.sessionDiscovery.enabled',
+      });
+    },
+    discoveryState: () => events.filter((e) => e.type === 'discovery').at(-1),
     child,
     dialogs,
     clipboard,
@@ -390,4 +410,40 @@ test('managed Appium masks both streams before writing to the output channel', a
   assert.ok(!logs.includes('secret'));
   assert.ok(logs.includes('GET /session/[REDACTED]/source 200'));
   assert.ok(logs.includes('appium:udid=[REDACTED]'));
+});
+
+test('managed discovery defaults off and pending changes never stop the server', async () => {
+  const h = host();
+  await h.start();
+  assert.equal(h.dialogs.length, 0);
+  assert.equal(h.launches.length, 1);
+  assert.ok(!h.launches[0].some((arg) => arg.includes('allow-insecure')));
+  assert.match(h.discoveryState().status, /無効/);
+  h.setDiscovery(true);
+  assert.match(h.discoveryState().status, /無効/);
+  assert.match(h.discoveryState().restart, /再起動/);
+  await h.send({ type: 'listSessions', serverUrl: 'http://localhost:4723' });
+  assert.ok(h.events.some((e) => e.type === 'sessionsFailed'));
+  assert.equal(h.kills(), 0);
+  h.setDiscovery(false);
+  assert.equal(h.discoveryState().restart, '');
+});
+
+test('discovery requires explicit first launch consent, including after cancellation', async () => {
+  const h = host();
+  h.setDiscovery(true);
+  await h.start();
+  assert.equal(h.launches.length, 0);
+  assert.match(h.dialogs[0][1].detail, /セッションID/);
+  h.choose(async (_, __, accept) => accept);
+  await h.start();
+  assert.equal(h.dialogs.length, 2);
+  assert.ok(h.launches[0].includes('--allow-insecure=*:session_discovery'));
+  assert.match(h.discoveryState().status, /有効/);
+  h.setDiscovery(false);
+  assert.match(h.discoveryState().restart, /再起動/);
+  assert.equal(h.kills(), 0);
+  await h.stop();
+  assert.equal(h.discoveryState().restart, '');
+  assert.match(h.discoveryState().status, /次回起動/);
 });

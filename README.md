@@ -60,7 +60,7 @@ On Windows, the extension supports the npm `.cmd` launchers used by standard Nod
 
 1. Open **Appium Inspector** from the Activity Bar, or press `⌘⌥A` (`Ctrl+Alt+A` on Windows/Linux).
 2. Under **Initial Setup**, select **Install Official Plugin** if needed.
-3. Select **Start and Open Official Inspector**. The extension starts Appium with `--use-plugins=inspector` and session discovery enabled, then opens `/inspector` in an editor tab.
+3. Select **Start and Open Official Inspector**. The extension starts Appium with `--use-plugins=inspector`, then opens `/inspector` in an editor tab.
 4. Configure capabilities and create or end sessions in the official Inspector UI.
 
 To use an existing server, select **Open Running Inspector**. If the server was started without the plugin, stop it at its original source and restart it with `--use-plugins=inspector`. The Inspector UI is always at `/inspector`, even when Appium uses a base path such as `/wd/hub`; configure that real base path in the official Inspector's Server Details.
@@ -79,7 +79,9 @@ Open **Running Sessions** in the sidebar and select **Refresh Sessions**. Choose
 
 The extension reads the clipboard only through the VS Code paste command in an active Inspector tab (`Cmd+V` on macOS or `Ctrl+V` elsewhere). Turn off the user setting `appiumInspectorBridge.clipboard.enabled` to disable clipboard integration for Inspector, session IDs, capabilities and driver commands. It is enabled by default.
 
-Appium 3 protects the session list behind its `session_discovery` insecure feature. Servers started by this extension enable it only on the loopback interface. For an externally started local server, add `--allow-insecure=*:session_discovery` to its start command. This makes session metadata visible to local clients, so do not use it on an untrusted network interface.
+Appium 3 protects the session list behind its `session_discovery` insecure feature. Discovery is off by default for managed servers. Go to **Running Sessions → Session Discovery Settings**, enable `appiumInspectorBridge.sessionDiscovery.enabled` in user settings and confirm the first start with discovery enabled. The sidebar shows the launch setting and whether a restart is needed. End active sessions, then stop and start the server to apply changes. The extension does not restart it automatically.
+
+ For an externally started local server, add `--allow-insecure=*:session_discovery` to its start command. This makes session metadata visible to local clients, so do not use it on an untrusted network interface.
 
 ## Devices and capabilities
 

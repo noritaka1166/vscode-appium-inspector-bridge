@@ -8,7 +8,11 @@ import {
 import { t } from './i18n';
 import { forwardProcessLogs } from './log-redaction';
 
-type Post = (message: unknown) => void;
+type Post = (
+  message:
+    | { type: 'server'; running: boolean; url?: string }
+    | { type: 'notice'; level: 'success' | 'error'; text: string },
+) => void;
 type Output = { append(data: string): void; appendLine(data: string): void };
 type ConfirmStop = (
   title: string,
@@ -20,6 +24,7 @@ type RuntimeResolver = () => Promise<AppiumRuntime | string>;
 /** Owns only the Appium process started by this extension. */
 export class AppiumServerController {
   private process: ChildProcessWithoutNullStreams | undefined;
+  private discovery = false;
   private managedUrl: string | undefined;
 
   constructor(
@@ -33,6 +38,10 @@ export class AppiumServerController {
 
   get isRunning(): boolean {
     return Boolean(this.process);
+  }
+
+  get sessionDiscovery(): boolean | undefined {
+    return this.process ? this.discovery : undefined;
   }
 
   get url(): string | undefined {
@@ -55,7 +64,7 @@ export class AppiumServerController {
     }
   }
 
-  async start(rawServerUrl: string): Promise<void> {
+  async start(rawServerUrl: string, sessionDiscovery = false): Promise<void> {
     if (this.process) {
       throw new Error(
         t(
@@ -87,7 +96,7 @@ export class AppiumServerController {
       '--port',
       port,
       '--use-plugins=inspector',
-      '--allow-insecure=*:session_discovery',
+      ...(sessionDiscovery ? ['--allow-insecure=*:session_discovery'] : []),
       ...(basePath && basePath !== '/' ? ['--base-path', basePath] : []),
     ];
     this.output.appendLine(
@@ -102,6 +111,7 @@ export class AppiumServerController {
       shell: false,
       cwd: runtime.cwd,
     });
+    this.discovery = sessionDiscovery;
     this.process = child;
     this.managedUrl = serverUrl;
     forwardProcessLogs(child, this.output);

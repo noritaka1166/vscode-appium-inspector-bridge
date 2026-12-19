@@ -68,6 +68,12 @@
     "configuration": {
       "title": "Appium Inspector Bridge",
       "properties": {
+        "appiumInspectorBridge.sessionDiscovery.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "%configuration.sessionDiscovery.enabled%"
+        },
         "appiumInspectorBridge.clipboard.enabled": {
           "type": "boolean",
           "scope": "application",

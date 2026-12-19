@@ -268,6 +268,9 @@ export function launcherHtml(
         sessions: '起動中セッション',
         sessionHelp:
           '選択したセッションを新しい公式 Inspector タブへ接続します。',
+        discoverySettings: 'セッション検出の設定',
+        discoveryHelp:
+          '一覧取得を有効にすると、他のローカルクライアントもセッションIDや端末情報を取得できます。外部起動のServerには適用されません。',
         profiles: '接続先を保存・切り替え',
         autoRefresh: '10秒ごとに更新',
         refreshSessions: 'セッション一覧を更新',
@@ -296,6 +299,9 @@ export function launcherHtml(
         sessions: 'Running Sessions',
         sessionHelp:
           'Attach the selected session in a new official Inspector tab.',
+        discoverySettings: 'Session Discovery Settings',
+        discoveryHelp:
+          'Discovery lets other local clients read session IDs and device metadata. This setting does not affect external servers.',
         profiles: 'Save or Switch Server',
         autoRefresh: 'Refresh every 10 seconds',
         refreshSessions: 'Refresh Sessions',
@@ -352,12 +358,16 @@ export function launcherHtml(
         <button id="logs">${labels.logs}</button>
       </div>
       <p id="server-state">${labels.state}</p>
+      <p id="discovery-state" role="status"></p>
+      <p id="discovery-restart" role="status" hidden></p>
       <p id="connection-state" role="status" aria-live="polite">${labels.connection}</p>
       <button id="reconnect">${labels.reconnect}</button>
       <button id="check-environment">${labels.check}</button>
       <details id="running-sessions">
         <summary>${labels.sessions}</summary>
         <p>${labels.sessionHelp}</p>
+        <p>${labels.discoveryHelp}</p>
+        <button id="discovery-settings">${labels.discoverySettings}</button>
         <button id="list-sessions">${labels.refreshSessions}</button>
         <label class="auto-refresh"><input type="checkbox" id="auto-sessions">${labels.autoRefresh}</label>
         <div id="session-list" role="status" aria-live="polite"></div>

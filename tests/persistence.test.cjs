@@ -19,7 +19,7 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
     });
     const vscode = {
       workspace: {
-        getConfiguration: () => ({ get: () => true }),
+        getConfiguration: () => ({ get: (_, fallback) => fallback }),
         onDidChangeConfiguration() {},
       },
       window: {

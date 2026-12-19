@@ -81,6 +81,66 @@ async function resolveAppiumRuntime(): Promise<AppiumRuntime> {
   return { executable: await resolveAppiumExecutable(), source: 'path' };
 }
 
+const discoveryKey = 'appiumInspectorBridge.sessionDiscovery.enabled';
+const discoveryConsent = 'sessionDiscovery.explained.v1';
+let globalState: vscode.Memento;
+
+function discoveryEnabled(): boolean {
+  return (
+    vscode.workspace
+      .getConfiguration('appiumInspectorBridge')
+      .get<boolean>('sessionDiscovery.enabled', false) === true
+  );
+}
+
+function showDiscoveryState(): void {
+  const enabled = discoveryEnabled();
+  const active = appiumServer.sessionDiscovery;
+  const state = (value: boolean) =>
+    value ? t('有効', 'On') : t('無効', 'Off');
+  const status =
+    active === undefined
+      ? t(
+          `拡張管理のセッション検出（次回起動）: ${state(enabled)}`,
+          `Managed session discovery (next start): ${state(enabled)}`,
+        )
+      : t(
+          `拡張管理のセッション検出: ${state(active)}`,
+          `Managed session discovery: ${state(active)}`,
+        );
+  const restart =
+    active !== undefined && active !== enabled
+      ? t(
+          `設定は${state(enabled)}です。セッションを終了し、Serverを停止して再起動してください。`,
+          `Setting: ${state(enabled)}. End sessions, then stop and restart the server.`,
+        )
+      : '';
+  post({ type: 'discovery', status, restart });
+}
+
+async function confirmDiscovery(): Promise<boolean> {
+  if (!discoveryEnabled()) return false;
+  if (globalState.get<boolean>(discoveryConsent)) return true;
+  const accept = t('有効にして起動', 'Start with Discovery');
+  const choice = await vscode.window.showWarningMessage(
+    t('セッション検出を有効にしますか？', 'Enable session discovery?'),
+    {
+      modal: true,
+      detail: t(
+        '起動中セッションの一覧取得とAttachに使います。同じコンピューター上の他のクライアントもセッションIDや端末情報を取得できます。',
+        'Listing sessions lets you choose one to attach to. Other clients on this computer can also read session IDs and device metadata.',
+      ),
+    },
+    accept,
+  );
+  if (choice !== accept)
+    throw new Error(
+      t('Serverの起動をキャンセルしました。', 'Server startup cancelled.'),
+    );
+  await globalState.update(discoveryConsent, true);
+  return discoveryEnabled();
+}
+
 function clipboardEnabled(): boolean {
   return vscode.workspace
     .getConfiguration('appiumInspectorBridge')
@@ -91,6 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
   displayLanguage = vscode.env?.language ?? 'ja';
   setLanguage(displayLanguage);
   extensionUri = context.extensionUri;
+  globalState = context.globalState;
   const channel = vscode.window.createOutputChannel('Appium Inspector Bridge');
   output = {
     append: (text) => channel.append(text),
@@ -107,7 +168,10 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   appiumServer = new AppiumServerController(
     output,
-    post,
+    (message) => {
+      post(message);
+      if (message.type === 'server') showDiscoveryState();
+    },
     resolveAppiumRuntime,
     spawn,
     async (title, detail, accept) =>
@@ -167,6 +231,7 @@ export function activate(context: vscode.ExtensionContext): void {
     connectionMonitor,
     appiumServer,
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration(discoveryKey)) showDiscoveryState();
       if (event.affectsConfiguration('appiumInspectorBridge.clipboard.enabled'))
         post({ type: 'clipboardState', enabled: clipboardEnabled() });
     }),
@@ -272,6 +337,7 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
     return true;
   }
   if (message.type !== 'ready') return false;
+  showDiscoveryState();
   post({ type: 'clipboardState', enabled: clipboardEnabled() });
   post({
     type: 'server',
@@ -293,6 +359,12 @@ async function dispatchMessage(
   switch (message.type) {
     case 'listDevices':
       return loadDevices();
+    case 'discoverySettings':
+      await vscode.commands.executeCommand(
+        'workbench.action.openSettings',
+        discoveryKey,
+      );
+      return;
     case 'serverProfiles': {
       const serverUrl = await chooseServerProfile(
         vscode.window,
@@ -360,6 +432,21 @@ async function loadSessions(
           '起動中セッションの一覧にはセッションIDが含まれます。ワークスペースを信頼してから実行してください。',
           'Running session lists include session IDs. Trust this workspace before continuing.',
         ),
+      );
+    if (
+      appiumServer.manages(serverKey(serverUrl)) &&
+      !appiumServer.sessionDiscovery
+    )
+      throw new Error(
+        discoveryEnabled()
+          ? t(
+              'セッション検出を適用するには、セッションを終了してServerを再起動してください。',
+              'End sessions and restart the server to apply session discovery.',
+            )
+          : t(
+              '一覧を取得するには、セッション検出を設定で有効にしてServerを再起動してください。',
+              'Enable session discovery in Settings and restart the server to list sessions.',
+            ),
       );
     const report = await listRunningSessions(serverUrl);
     if (request !== sessionRequest) return;
@@ -600,7 +687,7 @@ async function startOfficial(
     active: true,
     label: t('Appium Server を起動しています…', 'Starting Appium Server…'),
   });
-  await appiumServer.start(serverUrl);
+  await appiumServer.start(serverUrl, await confirmDiscovery());
   await openOfficial(serverUrl, { device });
 }
 

@@ -24,6 +24,7 @@ export const launcherMessageTypes = [
   'ready',
   'stopServer',
   'showOutput',
+  'discoverySettings',
 ] as const;
 
 type LauncherMessageType = (typeof launcherMessageTypes)[number];
@@ -113,6 +114,7 @@ export function parseLauncherMessage(
     case 'listDevices':
     case 'ready':
     case 'stopServer':
+    case 'discoverySettings':
     case 'showOutput':
       return { type: value.type };
     default:

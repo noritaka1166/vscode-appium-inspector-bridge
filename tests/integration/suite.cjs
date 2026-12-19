@@ -22,6 +22,7 @@ async function run() {
   console.log('PASS sidebar activation and command registration');
 
   const config = vscode.workspace.getConfiguration('appiumInspectorBridge');
+  assert.equal(config.get('sessionDiscovery.enabled'), false);
   assert.equal(config.get('clipboard.enabled'), true);
   await config.update(
     'clipboard.enabled',
