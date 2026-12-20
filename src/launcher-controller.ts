@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { LauncherMessage } from './webview-protocol';
 
 type Post = (message: unknown) => void;
@@ -80,5 +81,68 @@ export class LauncherController {
       default:
         return message.type;
     }
+  }
+}
+
+export function getLoadingLabel(message: LauncherMessage): string | undefined {
+  switch (message.type) {
+    case 'choosePort':
+    case 'retryStartup':
+    case 'setupWizard':
+    case 'startServer':
+      return t('Appium の準備中…', 'Preparing Appium…');
+    case 'selectDevice':
+    case 'listDevices':
+      return t(
+        'Android端末・iOSシミュレーターを確認しています…',
+        'Checking Android devices and iOS simulators…',
+      );
+    case 'listSessions':
+      return t(
+        'Appium Server の起動中セッションを確認しています…',
+        'Checking running Appium sessions…',
+      );
+    case 'attachSession':
+      return t(
+        '既存セッションへ接続しています…',
+        'Attaching to the existing session…',
+      );
+    case 'reconnect':
+      return t(
+        'Appium Server に再接続しています…',
+        'Reconnecting to Appium Server…',
+      );
+    case 'checkEnvironment':
+      return t(
+        'Appium の導入状況を確認しています…',
+        'Checking Appium installation…',
+      );
+    case 'installOfficial':
+      return t(
+        '公式 Inspector プラグインをインストールしています…',
+        'Installing official Inspector plugin…',
+      );
+    case 'installAppium':
+      return t('Appium 3 をインストールしています…', 'Installing Appium 3…');
+    case 'showDriverGuide':
+      return t(
+        'ドライバーの導入方法を準備しています…',
+        'Preparing driver options…',
+      );
+    case 'openDevice':
+    case 'startOfficial':
+      return t(
+        '公式 Inspector を起動しています…',
+        'Starting official Inspector…',
+      );
+    case 'openOfficial':
+      return t(
+        '公式 Inspector の接続を確認しています…',
+        'Checking official Inspector connection…',
+      );
+    case 'stopServer':
+      return t('Appium Server を停止しています…', 'Stopping Appium Server…');
+    default:
+      return undefined;
   }
 }
