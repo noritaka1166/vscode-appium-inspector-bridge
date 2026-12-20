@@ -2,6 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import type * as vscode from 'vscode';
 
 export const settingsPrefix = 'appiumInspectorBridge.settings.v1:';
+const tabPrefix = 'appiumInspectorBridge.tab.v1:';
+function tabId(version: string) {
+  return createHash('sha256').update(version).digest('hex');
+}
 const presetPrefix = 'appiumInspectorBridge.presets.v1:';
 function presetKey(version: string) {
   return presetPrefix + createHash('sha256').update(version).digest('hex');
@@ -106,6 +110,7 @@ export class InspectorSettingsStore {
       if (key) {
         const previous = await this.dataKey(key);
         await this.secrets.store(endpointRevision(key), randomUUID());
+        await this.secrets.delete(tabPrefix + tabId(previous));
         await this.secrets.delete(presetKey(previous));
         return this.secrets.delete(previous);
       }
@@ -113,6 +118,7 @@ export class InspectorSettingsStore {
       await this.secrets.store(revisionKey, randomUUID());
       for (const name of keys) {
         if (
+          name.startsWith(tabPrefix) ||
           name.startsWith(presetPrefix) ||
           name.startsWith(settingsPrefix) ||
           name.startsWith(`${revisionKey}:`)
@@ -155,6 +161,14 @@ export class InspectorSettingsStore {
     };
   }
 
+  async tabEndpoint(id: string) {
+    if (!/^[a-f0-9]{64}$/.test(id)) return;
+    await this.writes;
+    const url = await this.secrets.get(tabPrefix + id);
+    if (url && tabId(await this.dataKey(settingsPrefix + url)) === id)
+      return url;
+  }
+
   get canClearAll(): boolean {
     return typeof this.secrets.keys === 'function';
   }
@@ -185,6 +199,27 @@ export class InspectorSettingsStore {
     return {
       current,
       keys,
+      restoreId: policy.temporary ? undefined : tabId(version),
+      rememberTab: async () => {
+        if (policy.temporary || !current()) return;
+        const id = tabId(version);
+        const write = this.writes.then(async () => {
+          if (!current() || !(await this.checkVersion(key, version))) return;
+          const ref = tabPrefix + id;
+          if ((await this.secrets.get(ref)) !== serverUrl)
+            await this.secrets.store(ref, serverUrl);
+          if (!(await this.checkVersion(key, version))) {
+            await this.secrets.delete(ref);
+            return;
+          }
+          return id;
+        });
+        this.writes = write.then(
+          () => undefined,
+          () => undefined,
+        );
+        return write;
+      },
       recovered: loaded.recovered,
       values: current() ? visible(loaded.values) : {},
       save: async (values: unknown) => {

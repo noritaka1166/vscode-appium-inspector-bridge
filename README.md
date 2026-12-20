@@ -147,12 +147,19 @@ Device templates are checked automatically. Checks cover the required `platformN
 
 Presets use VS Code SecretStorage per server URL in trusted workspaces. Temporary mode and disabled capability persistence suspend reads and writes without removing existing presets. Clearing saved Inspector data also removes presets for the selected server or all servers.
 
+## Restore Inspector tabs
+
+When VS Code reopens editors in a trusted workspace, the extension checks each endpoint and loads Inspector in the original tab. If the server is offline, start Appium with the Inspector plugin enabled and select **Reconnect** in that tab. Restoration does not start a server, create or attach to sessions, or restore device selections or unsaved edits.
+
+The webview state contains only a reference ID. The endpoint URL stays in SecretStorage after the tab closes. Clearing saved data for one or all endpoints invalidates the corresponding references. Temporary tabs are excluded.
+
 ## Saved Inspector data
 
 Open **Saved Inspector Data** in the sidebar to check the current policy. Choose **Storage Settings and Temporary Mode** to change these user settings.
 
 | Setting | Default | Behavior |
 |---|---|---|
+| `appiumInspectorBridge.storage.restoreTabs` | On | Restore Inspector tabs when VS Code restarts. |
 | `appiumInspectorBridge.storage.persistCapabilities` | On | Turn off to skip loading and saving capability sets. Existing sets remain available when you turn it back on. |
 | `appiumInspectorBridge.storage.temporaryMode` | Off | Turn on to skip reading and writing all Inspector settings in SecretStorage. This takes precedence over capability persistence. Tabs are labeled Temporary. |
 

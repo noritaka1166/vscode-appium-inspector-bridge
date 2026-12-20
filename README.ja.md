@@ -147,12 +147,19 @@ Androidは `adb devices -l`、iOSシミュレーターはmacOSの `xcrun simctl`
 
 信頼済みのワークスペースで、接続先 URL ごとに VS Code の SecretStorage に保存します。一時利用中や Capabilities の永続化が無効なときは、既存のプリセットを残したまま読み書きを停止します。Inspector の保存データを削除すると対象のプリセットも削除されます。
 
+## Inspector タブの復元
+
+VS Code が前回のエディターを開き直すと、信頼済みのワークスペースでは各タブの接続先を確認し、同じタブに Inspector を表示します。Server が停止中の場合は、Inspector プラグインを有効にして Server を起動し、タブ内の **再接続** を押してください。Server の起動、セッションの作成や再 Attach は自動で行いません。端末の選択や未保存の編集内容も復元されません。
+
+タブの復元情報には参照 ID のみを記録し、接続先 URL は SecretStorage に保存します。タブを閉じても URL は保持されます。接続先ごとまたは全接続先の保存データを削除すると、対応する復元情報も無効になります。一時利用中のタブは復元されません。
+
 ## Inspectorの保存データ
 
 サイドバーの **Inspectorの保存データ** で現在の保存方針を確認できます。**保存設定・一時利用モード** から次のユーザー設定を変更できます。
 
 | 設定 | 既定値 | 動作 |
 |---|---|---|
+| `appiumInspectorBridge.storage.restoreTabs` | オン | VS Code 再起動時に Inspector タブを復元します。 |
 | `appiumInspectorBridge.storage.persistCapabilities` | オン | オフにすると保存済みのCapability Setsを読み込まず、新しい変更も保存しません。以前のセットは再びオンにすると利用できます。 |
 | `appiumInspectorBridge.storage.temporaryMode` | オフ | オンにすると、他の保存設定にかかわらず、Inspectorの設定をSecretStorageから読み込まず、変更も保存しません。タブ名に「一時利用」と表示されます。 |
 

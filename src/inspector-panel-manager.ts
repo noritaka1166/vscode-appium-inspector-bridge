@@ -26,6 +26,7 @@ export interface InspectorOptions {
   attachSessionId?: string;
   label?: string;
   device?: Device;
+  restore?: { panel: vscode.WebviewPanel; id: string; active: () => boolean };
 }
 
 interface InspectorPanelState {
@@ -44,6 +45,7 @@ export interface InspectorPanelDependencies {
   post: Post;
   onAttachResult: (result: unknown, sessionId: string) => Promise<void>;
   storagePolicy: () => StoragePolicy;
+  restoreEnabled: () => boolean;
   clipboardEnabled: () => boolean;
   onInvalidSettings: () => void;
   onClipboardError: () => void;
@@ -145,7 +147,7 @@ export class InspectorPanelManager implements vscode.Disposable {
   async open(
     upstream: URL,
     normalizedServerUrl: string,
-    { attachSessionId, device, label }: InspectorOptions = {},
+    { attachSessionId, device, label, restore }: InspectorOptions = {},
   ): Promise<void> {
     const language = this.dependencies.language.toLowerCase().startsWith('ja')
       ? 'ja'
@@ -172,6 +174,16 @@ export class InspectorPanelManager implements vscode.Disposable {
     ).replace('__BRIDGE_LANGUAGE__', JSON.stringify(language));
     const policy = this.dependencies.storagePolicy();
     const loaded = await this.settings.open(normalizedServerUrl, policy);
+    const restoreId =
+      this.dependencies.restoreEnabled() && !policy.temporary
+        ? restore
+          ? loaded.restoreId
+          : await loaded.rememberTab().catch(() => undefined)
+        : undefined;
+    if (restore && (!restore.active() || restoreId !== restore.id)) {
+      if (restore.active()) restore.panel.dispose();
+      return;
+    }
     if (loaded.recovered) this.dependencies.onInvalidSettings();
     let values = attachSessionId
       ? withAttachServer(loaded.values, normalizedServerUrl)
@@ -197,34 +209,41 @@ export class InspectorPanelManager implements vscode.Disposable {
         ),
       'Could not connect to Appium Server.',
     );
-    if (this.disposed) {
+    if (
+      this.disposed ||
+      (restore && (!restore.active() || !loaded.current()))
+    ) {
       relay.close();
+      if (restore?.active()) restore.panel.dispose();
       return;
     }
     let created: vscode.WebviewPanel | undefined;
     try {
       const display = device ? `${device.platform} · ${device.name}` : label;
       const temporaryLabel = language === 'ja' ? '一時利用' : 'Temporary';
-      const panel = this.dependencies.vscode.window.createWebviewPanel(
-        'appiumInspectorBridge.official',
-        [
-          policy.temporary ? temporaryLabel : undefined,
-          display,
-          'Appium Inspector Bridge',
-          upstream.host,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        this.panels.size
-          ? this.dependencies.vscode.ViewColumn.Beside
-          : this.dependencies.vscode.ViewColumn.One,
-        {
-          enableScripts: true,
-          retainContextWhenHidden: true,
-          localResourceRoots: [],
-        },
-      );
+      const panel =
+        restore?.panel ??
+        this.dependencies.vscode.window.createWebviewPanel(
+          'appiumInspectorBridge.official',
+          [
+            policy.temporary ? temporaryLabel : undefined,
+            display,
+            'Appium Inspector Bridge',
+            upstream.host,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          this.panels.size
+            ? this.dependencies.vscode.ViewColumn.Beside
+            : this.dependencies.vscode.ViewColumn.One,
+          {
+            enableScripts: true,
+            retainContextWhenHidden: true,
+            localResourceRoots: [],
+          },
+        );
       created = panel;
+      if (restore) panel.title = `Appium Inspector Bridge · ${upstream.host}`;
       this.panels.set(panel, {
         current: loaded.current,
         relay,
@@ -264,6 +283,7 @@ export class InspectorPanelManager implements vscode.Disposable {
         relay.token,
         this.dependencies.language,
         attachSessionId,
+        restoreId,
       );
     } catch (error) {
       if (!created || this.panels.delete(created)) relay.close();

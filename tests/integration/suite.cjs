@@ -22,6 +22,7 @@ async function run() {
   console.log('PASS sidebar activation and command registration');
 
   const config = vscode.workspace.getConfiguration('appiumInspectorBridge');
+  assert.equal(config.get('storage.restoreTabs'), true);
   assert.equal(config.get('storage.persistCapabilities'), true);
   assert.equal(config.get('storage.temporaryMode'), false);
   await config.update(

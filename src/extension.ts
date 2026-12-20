@@ -23,6 +23,7 @@ import { listRunningSessions } from './sessions';
 import { InspectorSettingsStore } from './settings';
 import { createSidebar } from './sidebar';
 import { createStorageController } from './storage-controller';
+import { createTabSerializer } from './tab-restoration';
 
 let shutdown: (() => Promise<void>) | undefined;
 
@@ -121,6 +122,15 @@ export function activate(context: vscode.ExtensionContext): void {
     (url) => appiumServer.manages(url),
     (url, signal) => probeServer(url, fetch, signal),
   );
+  const restoreEnabled = () =>
+    Boolean(
+      typeof vscode.window.registerWebviewPanelSerializer === 'function' &&
+        vscode.workspace.isTrusted &&
+        !storagePolicy().temporary &&
+        vscode.workspace
+          .getConfiguration('appiumInspectorBridge.storage')
+          .get('restoreTabs', true),
+    );
   const inspectorPanels: InspectorPanelManager = new InspectorPanelManager(
     {
       vscode,
@@ -129,6 +139,7 @@ export function activate(context: vscode.ExtensionContext): void {
       readFile,
       startProxy: startInspectorProxy,
       createHtml: officialHtml,
+      restoreEnabled,
       post,
       onAttachResult: (result, id) => sessions.postAttachResult(result, id),
       storagePolicy,
@@ -169,6 +180,13 @@ export function activate(context: vscode.ExtensionContext): void {
     fetch,
     hasView,
   });
+  if (vscode.window.registerWebviewPanelSerializer)
+    context.subscriptions.push(
+      vscode.window.registerWebviewPanelSerializer(
+        'appiumInspectorBridge.official',
+        createTabSerializer(settings, restoreEnabled, inspector.restoreTab),
+      ),
+    );
   const sessions = createSessionController({
     vscode,
     post,

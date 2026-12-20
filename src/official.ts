@@ -163,9 +163,11 @@ function inspectorBridgeScript(
   bridgeToken: string,
   origin: string,
   attachSessionId: string | undefined,
+  restoreId?: string,
 ): string {
   return `
     const vscode = acquireVsCodeApi();
+    vscode.setState(${serializeForScript(restoreId ? { restoreId } : null)});
     const token = ${serializeForScript(bridgeToken)};
     const frame = document.getElementById('inspector');
     const origin = ${serializeForScript(origin)};
@@ -211,6 +213,7 @@ export function officialHtml(
   bridgeToken = '',
   language?: string,
   attachSessionId?: string,
+  restoreId?: string,
 ): string {
   const nonce = randomUUID();
   const origin = escapeHtml(url.origin);
@@ -220,6 +223,7 @@ export function officialHtml(
     bridgeToken,
     url.origin,
     attachSessionId,
+    restoreId,
   );
   return `<!doctype html>
 <html lang="${documentLanguage}">

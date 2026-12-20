@@ -301,6 +301,14 @@ export function createInspectorLauncher({
     retryLaunch,
     launch,
     reconnect,
+    async restoreTab(
+      serverUrl: string,
+      restore: NonNullable<InspectorOptions['restore']>,
+    ) {
+      if (!(await probeServer(serverUrl, fetch, lifetime.signal)))
+        throw new Error('Appium offline');
+      if (restore.active()) await openOfficial(serverUrl, { restore });
+    },
     openTab(serverUrl: string, options?: InspectorOptions) {
       refreshMonitor(serverUrl);
       return openOfficial(serverUrl, options);
