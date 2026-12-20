@@ -13,6 +13,7 @@
   "command.open.title": "Appium Inspector Bridge: Open",
   "command.startServer.title": "Appium Inspector Bridge: Start Server",
   "command.stopServer.title": "Appium Inspector Bridge: Stop Server",
+  "command.validateCapabilities.title": "Appium Inspector Bridge: Validate Capabilities",
   "command.selectDevice.title": "Appium Inspector Bridge: Select Device and Open",
   "command.switchTab.title": "Appium Inspector Bridge: Switch Inspector Tab",
   "command.exportLogs.title": "Appium Inspector Bridge: Export Redacted Logs",

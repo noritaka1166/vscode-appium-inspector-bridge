@@ -82,6 +82,29 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     assert.ok(await frame.locator('#clear-all').isVisible());
     await frame.locator('#storage summary').click();
     console.log('PASS temporary mode and storage controls');
+    const check = frame.locator('#capability-check summary');
+    await check.click();
+    const capsInput = frame.locator('#validation-input');
+    await capsInput.fill(
+      '{"platformName":"Android","automationName":"UiAutomator2"}',
+    );
+    await frame.locator('#validate-caps').click();
+    await frame
+      .locator('#validation-result[data-valid="false"]')
+      .filter({ hasText: 'appium:automationName' })
+      .waitFor({ timeout: 5000 });
+    await capsInput.fill(
+      '{"platformName":"Android","appium:options":{"automationName":"UiAutomator2"}}',
+    );
+    await frame.locator('#validate-caps').click();
+    await frame
+      .locator('#validation-result[data-valid="true"]')
+      .waitFor({ timeout: 5000 });
+    await frame.locator('#clear-validation').click();
+    assert.equal(await capsInput.inputValue(), '');
+    assert.equal(await frame.locator('#validation-result').textContent(), '');
+    await check.click();
+    console.log('PASS capability validation and clearing');
     const state = frame.locator('#connection-state');
     assert.ok(await input.isVisible(), 'Server URL field is not visible');
     assert.equal(

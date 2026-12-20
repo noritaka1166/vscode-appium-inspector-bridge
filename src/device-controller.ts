@@ -1,5 +1,6 @@
 import type * as VSCode from 'vscode';
 import type { AndroidApp } from './android-app';
+import { validateCapabilities } from './capability-validation';
 import { capabilitiesFor, type Device, type DeviceReport } from './devices';
 import { DeviceIssue } from './experience';
 import { t } from './i18n';
@@ -79,6 +80,7 @@ export function createDeviceController({
     const text = capabilitiesFor(device);
     post({
       type: 'capabilitiesTemplate',
+      validation: validateCapabilities(text),
       text,
       deviceId: device.id,
       hasApp: Boolean(device.foregroundApp),

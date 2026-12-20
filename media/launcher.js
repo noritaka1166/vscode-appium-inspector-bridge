@@ -126,6 +126,7 @@ $('device-select').onchange = () => {
   resetCopyFeedback();
   $('clear-app').hidden = true;
   $('device-caps').value = '';
+  $('device-validation').textContent = '';
   $('copy-caps').disabled = true;
   $('open-device').disabled = true;
   if ($('device-select').value)
@@ -182,17 +183,37 @@ function showDevices(data) {
   $('detect-app').hidden = true;
   $('clear-app').hidden = true;
   $('device-caps').value = '';
+  $('device-validation').textContent = '';
   $('copy-caps').disabled = true;
   $('open-device').disabled = true;
 }
 
+let revision = 0;
+function showValidation(element, result) {
+  element.textContent = result.message;
+  element.dataset.valid = String(result.valid);
+}
+$('validation-input').oninput = () => {
+  revision++;
+  delete $('validation-result').dataset.valid;
+  $('validation-result').textContent = '';
+};
+$('validate-caps').onclick = () =>
+  send('validateCapabilities', { text: $('validation-input').value, revision });
+$('clear-validation').onclick = () => {
+  $('validation-input').value = '';
+  $('validation-input').oninput();
+  $('validation-input').focus();
+};
+
 function showCapabilities(data) {
   if (data.deviceId !== $('device-select').value) return;
-  $('open-device').disabled = false;
+  showValidation($('device-validation'), data.validation);
+  $('open-device').disabled = !data.validation.valid;
   resetCopyFeedback();
   $('clear-app').hidden = !data.hasApp;
   $('device-caps').value = data.text;
-  $('copy-caps').disabled = false;
+  $('copy-caps').disabled = !data.validation.valid;
 }
 
 function showCopied() {
@@ -357,6 +378,10 @@ const messageHandlers = {
     if (requestedUrl === $('server-url').value) resetSessions();
   },
   sessions: showSessions,
+  capabilitiesValidated: (data) => {
+    if (data.revision === revision)
+      showValidation($('validation-result'), data);
+  },
   capabilitiesTemplate: showCapabilities,
   capabilitiesCopied: showCopied,
   connection: showConnection,

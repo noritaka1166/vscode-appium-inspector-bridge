@@ -130,6 +130,12 @@ Android 端末またはエミュレーターで対象アプリを前面に表示
 
 Androidは `adb devices -l`、iOSシミュレーターはmacOSの `xcrun simctl` を使います。この機能が端末を起動したり、アプリをインストールしたりすることはありません。
 
+## Capabilities の検証
+
+サイドバーの **Capabilities を検証** に JSON を 1 組入力するか、エディターで JSON を選択して **Appium Inspector Bridge: Capabilities を検証** を実行します。選択範囲がない場合はファイル全体が対象です。検証用の入力は拡張機能に保存されず、Inspector や Appium Server にも送信されません。
+
+端末から生成した JSON は自動で検証します。必須項目の `platformName` と `appium:automationName`、接頭辞、主要な項目の型や組み合わせを確認します。`appium:options` 内では `automationName` のように接頭辞を省略します。リクエスト全体やドライバー固有のすべての制約は検証対象外です。
+
 ## Inspectorの保存データ
 
 サイドバーの **Inspectorの保存データ** で現在の保存方針を確認できます。**保存設定・一時利用モード** から次のユーザー設定を変更できます。

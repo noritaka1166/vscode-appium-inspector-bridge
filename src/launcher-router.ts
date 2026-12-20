@@ -1,5 +1,6 @@
 import type * as VSCode from 'vscode';
 import type { AppiumServerController } from './appium-server';
+import { validateCapabilities } from './capability-validation';
 import { type createConfiguration, discoveryKey } from './configuration';
 import type { createDeviceController } from './device-controller';
 import type { createEnvironmentController } from './environment-controller';
@@ -45,6 +46,14 @@ export function createLauncherRouter({
   inspector: ReturnType<typeof createInspectorLauncher>;
 }) {
   function handlePassiveMessage(message: LauncherMessage): boolean {
+    if (message.type === 'validateCapabilities') {
+      post({
+        type: 'capabilitiesValidated',
+        revision: message.revision,
+        ...validateCapabilities(message.text),
+      });
+      return true;
+    }
     if (message.type === 'watchServer') {
       sessions.invalidate();
       try {

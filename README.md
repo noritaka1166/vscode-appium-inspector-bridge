@@ -130,6 +130,12 @@ Choose **Open Inspector for Selected Device** to start Appium Server if needed a
 
 Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT` if needed. iOS simulator listing uses `xcrun simctl` on macOS. No device is started and no application is installed by this feature.
 
+## Validate capabilities
+
+Enter one JSON capability set under **Validate Capabilities** in the sidebar, or select JSON in the editor and run **Appium Inspector Bridge: Validate Capabilities**. With no selection the command checks the entire file. The extension does not save validation input or send it to Inspector or Appium Server.
+
+Device templates are checked automatically. Checks cover the required `platformName` and `appium:automationName`, prefixes, common value types and conflicting settings. Inside `appium:options`, omit the prefix as in `automationName`. Full request wrappers and exhaustive driver-specific validation are outside the scope of these checks.
+
 ## Saved Inspector data
 
 Open **Saved Inspector Data** in the sidebar to check the current policy. Choose **Storage Settings and Temporary Mode** to change these user settings.
