@@ -32,18 +32,26 @@ export function showStatus(
 export class LogHistory {
   private lines: string[] = [];
   private size = 0;
+  private head = 0;
   constructor(private readonly limit = 512 * 1024) {}
   record(text: string) {
     const safe = text.split('\n').map(redactLogLine).join('\n');
     const line = safe.endsWith('\n') ? safe : `${safe}\n`;
     this.lines.push(line);
     this.size += line.length;
-    while (this.size > this.limit || this.lines.length > 5000)
-      this.size -= this.lines.shift()?.length ?? 0;
+    while (this.size > this.limit || this.lines.length - this.head > 5000) {
+      this.size -= this.lines[this.head].length;
+      this.lines[this.head++] = '';
+    }
+    // Release discarded entries immediately and compact in batches.
+    if (this.head >= 1024) {
+      this.lines = this.lines.slice(this.head);
+      this.head = 0;
+    }
     return safe;
   }
   async export(api: typeof vscode) {
-    if (!this.lines.length) {
+    if (this.lines.length === this.head) {
       await api.window.showInformationMessage(
         t('保存できるログはありません。', 'No logs to export.'),
       );
@@ -56,7 +64,7 @@ export class LogHistory {
     if (!file) return;
     await api.workspace.fs.writeFile(
       file,
-      Buffer.from(this.lines.join(''), 'utf8'),
+      Buffer.from(this.lines.slice(this.head).join(''), 'utf8'),
     );
     void api.window.showInformationMessage(
       t(

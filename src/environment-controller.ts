@@ -38,6 +38,15 @@ export function createEnvironmentController({
     resolveWorkspaceAppiumExecutable,
   } = tools;
   let environmentReport: EnvironmentReport | undefined;
+  let cached:
+    | { runtime: AppiumRuntime; expires: number; report: EnvironmentReport }
+    | undefined;
+  let revision = 0;
+
+  function invalidate() {
+    revision++;
+    cached = undefined;
+  }
 
   async function resolveAppiumRuntime(): Promise<AppiumRuntime> {
     if (vscode.workspace.isTrusted) {
@@ -72,6 +81,7 @@ export function createEnvironmentController({
           'Stop the server before installing the plugin.',
         ),
       );
+    invalidate();
     await installOfficialPlugin();
     await inspectEnvironment();
     post({
@@ -128,6 +138,7 @@ export function createEnvironmentController({
         ),
       );
     }
+    invalidate();
     await run(npm, ['install', '-g', 'appium@3'], {
       output,
       failure: t(
@@ -194,6 +205,7 @@ export function createEnvironmentController({
 
   async function inspectEnvironment(
     signal?: AbortSignal,
+    allowCached = false,
   ): Promise<EnvironmentReport> {
     if (!vscode.workspace.isTrusted)
       throw new Error(
@@ -202,6 +214,21 @@ export function createEnvironmentController({
           'Trust this workspace before checking the Appium environment.',
         ),
       );
+    const runtime = await resolveAppiumRuntime().catch(() => undefined);
+    signal?.throwIfAborted();
+    if (
+      allowCached &&
+      runtime &&
+      cached &&
+      cached.expires > Date.now() &&
+      runtime.executable === cached.runtime.executable &&
+      runtime.cwd === cached.runtime.cwd &&
+      runtime.source === cached.runtime.source
+    ) {
+      return cached.report;
+    }
+    invalidate();
+    const checkRevision = revision;
     post({
       type: 'loading',
       active: true,
@@ -210,7 +237,6 @@ export function createEnvironmentController({
         'Checking Appium, plugins, and drivers…',
       ),
     });
-    const runtime = await resolveAppiumRuntime().catch(() => undefined);
     if (runtime)
       output.appendLine(
         runtime.source === 'workspace'
@@ -231,6 +257,9 @@ export function createEnvironmentController({
       ),
     );
     signal?.throwIfAborted();
+    if (checkRevision !== revision) return report;
+    if (runtime && report.canStart)
+      cached = { runtime, report, expires: Date.now() + 30000 };
     environmentReport = report;
     post({ type: 'environment', report: environmentReport });
     for (const item of environmentReport.items)
@@ -286,6 +315,7 @@ export function createEnvironmentController({
   return {
     resolveAppiumRuntime,
     inspectEnvironment,
+    preflight: (signal?: AbortSignal) => inspectEnvironment(signal, true),
     installOfficial,
     installAppium,
     showDriverGuide,

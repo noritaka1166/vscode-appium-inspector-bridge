@@ -142,3 +142,67 @@ test('plugin installation uses the active trusted workspace and injected runner'
     ['active/appium', ['plugin', 'install', 'inspector'], 'active'],
   ]);
 });
+
+test('concurrent device requests share a scan and the next manual refresh runs again', async () => {
+  let scans = 0;
+  const events = [];
+  const devices = createDeviceController({
+    vscode: { workspace: { isTrusted: true } },
+    post: (m) => events.push(m),
+    listDevices: async () => {
+      scans++;
+      return { devices: [], notes: [] };
+    },
+  });
+  await Promise.all([
+    devices.loadDevices(true),
+    devices.loadDevices(),
+    devices.loadDevices(true),
+  ]);
+  assert.equal(scans, 1);
+  assert.equal(events.length, 1);
+  await devices.loadDevices();
+  assert.equal(scans, 2);
+});
+
+test('preflight reuses only recent successful checks of the same runtime and manual checks always run', async (t) => {
+  let now = 100,
+    checks = 0,
+    folder = 'one',
+    canStart = true;
+  t.mock.method(Date, 'now', () => now);
+  const environment = createEnvironmentController({
+    vscode: {
+      workspace: {
+        isTrusted: true,
+        get workspaceFolders() {
+          return [{ uri: { fsPath: folder } }];
+        },
+      },
+      window: {},
+    },
+    output: { appendLine() {} },
+    post: () => {},
+    tools: {
+      resolveWorkspaceAppiumExecutable: async () => '/appium',
+      createAppiumRunner: () => async () => '',
+      checkEnvironment: async () => {
+        checks++;
+        return { items: [], canStart };
+      },
+    },
+  });
+  await environment.inspectEnvironment();
+  await environment.preflight();
+  assert.equal(checks, 1);
+  now += 30000;
+  await environment.preflight();
+  assert.equal(checks, 2);
+  folder = 'two';
+  await environment.preflight();
+  assert.equal(checks, 3);
+  canStart = false;
+  await environment.inspectEnvironment();
+  await environment.preflight();
+  assert.equal(checks, 5);
+});

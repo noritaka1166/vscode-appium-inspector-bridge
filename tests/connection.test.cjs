@@ -117,3 +117,76 @@ test('disposing aborts an in-flight health check', async () => {
   await tick();
   assert.equal(aborted, true);
 });
+
+test('polling backs off, skips unchanged notifications and resumes immediately on focus', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const states = [];
+  let calls = 0,
+    connected = false;
+  const monitor = new ConnectionMonitor(
+    (s) => states.push(s),
+    () => false,
+    async () => {
+      calls++;
+      return connected;
+    },
+  );
+  const advance = async (ms) => {
+    t.mock.timers.tick(ms);
+    await tick();
+  };
+  monitor.watch('http://localhost');
+  await tick();
+  for (const delay of [15000, 30000, 60000, 60000]) {
+    const before = calls;
+    await advance(delay - 1);
+    assert.equal(calls, before);
+    await advance(1);
+    assert.equal(calls, before + 1);
+  }
+  assert.deepEqual(
+    states.map((s) => s.status),
+    ['checking', 'disconnected'],
+  );
+  connected = true;
+  monitor.setFocused(false);
+  const before = calls;
+  await advance(59999);
+  assert.equal(calls, before);
+  monitor.setFocused(true);
+  await tick();
+  assert.equal(calls, before + 1);
+  assert.equal(states.at(-1).status, 'connected');
+  await advance(5000);
+  assert.equal(calls, before + 2);
+  monitor.setFocused(false);
+  await advance(60000);
+  assert.equal(calls, before + 3);
+  monitor.dispose();
+  monitor.setFocused(true);
+  await advance(60000);
+  assert.equal(calls, before + 3);
+});
+
+test('foreground status replaces a pending poll only for the current endpoint', async () => {
+  const pending = Promise.withResolvers(),
+    states = [];
+  let signal;
+  const monitor = new ConnectionMonitor(
+    (s) => states.push(s),
+    () => false,
+    (_, s) => {
+      signal = s;
+      return pending.promise;
+    },
+  );
+  monitor.watch('http://localhost:4723');
+  monitor.record('http://localhost:4724', true);
+  assert.equal(signal.aborted, false);
+  monitor.record('http://127.0.0.1:4723', true);
+  assert.equal(signal.aborted, true);
+  pending.resolve(false);
+  await tick();
+  assert.equal(states.at(-1).status, 'connected');
+  monitor.dispose();
+});

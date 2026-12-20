@@ -86,7 +86,7 @@ export function activate(context: vscode.ExtensionContext): void {
     visible,
     running: () => appiumServer.isRunning,
   });
-  const { resolveAppiumRuntime, inspectEnvironment } = environment;
+  const { resolveAppiumRuntime } = environment;
   const devices = createDeviceController({
     vscode,
     post,
@@ -97,7 +97,10 @@ export function activate(context: vscode.ExtensionContext): void {
     output,
     (message) => {
       post(message);
-      if (message.type === 'server') showDiscoveryState();
+      if (message.type === 'server') {
+        showDiscoveryState();
+        if (!message.running) connectionMonitor.refresh();
+      }
     },
     resolveAppiumRuntime,
     spawn,
@@ -158,7 +161,7 @@ export function activate(context: vscode.ExtensionContext): void {
     appiumServer,
     connectionMonitor,
     inspectorPanels,
-    inspectEnvironment,
+    inspectEnvironment: environment.preflight,
     confirmDiscovery,
     selectedDevice: devices.selectedDevice,
     portInUse,
@@ -198,6 +201,15 @@ export function activate(context: vscode.ExtensionContext): void {
     storageController,
     inspector,
   });
+  if (vscode.window.onDidChangeWindowState) {
+    connectionMonitor.setFocused(vscode.window.state.focused);
+    context.subscriptions.push(
+      vscode.window.onDidChangeWindowState(({ focused }) => {
+        connectionMonitor.setFocused(focused);
+        post({ type: 'windowFocus', focused });
+      }),
+    );
+  }
   if (statusBar) connectionMonitor.watch(inspector.currentUrl);
   registerCommands(
     vscode,

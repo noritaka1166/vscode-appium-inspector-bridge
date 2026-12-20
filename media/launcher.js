@@ -60,20 +60,26 @@ $('switch-tab').onclick = () => send('switchTab');
 $('export-logs').onclick = () => send('exportLogs');
 $('wizard').onclick = () => send('setupWizard');
 let deviceTimer;
+let focused = true;
 function pollDevices() {
-  if (!document.hidden && !document.querySelector('main').inert)
+  if (focused && !document.hidden && !document.querySelector('main').inert)
     send('pollDevices');
 }
 function watchDevices() {
   clearInterval(deviceTimer);
-  if ($('device-tools').open && $('auto-devices').checked && !document.hidden) {
+  if (
+    focused &&
+    $('device-tools').open &&
+    $('auto-devices').checked &&
+    !document.hidden
+  ) {
     pollDevices();
     deviceTimer = setInterval(pollDevices, 5000);
   }
 }
 $('auto-devices').onchange = watchDevices;
 $('device-tools').ontoggle = watchDevices;
-document.addEventListener('visibilitychange', watchDevices);
+document.addEventListener('visibilitychange', syncPolling);
 $('logs').onclick = () => send('showOutput');
 $('check-environment').onclick = () => send('checkEnvironment');
 $('list-devices').onclick = () => send('listDevices');
@@ -83,6 +89,7 @@ $('list-sessions').onclick = () => {
 };
 function pollSessions() {
   if (
+    focused &&
     $('auto-sessions').checked &&
     $('running-sessions').open &&
     !document.hidden &&
@@ -91,13 +98,24 @@ function pollSessions() {
   )
     send('pollSessions');
 }
-$('auto-sessions').onchange = () => {
+function watchSessions() {
   clearInterval(sessionTimer);
-  if ($('auto-sessions').checked) {
+  if (
+    focused &&
+    !document.hidden &&
+    $('running-sessions').open &&
+    $('auto-sessions').checked
+  ) {
     pollSessions();
     sessionTimer = setInterval(pollSessions, 10000);
   }
-};
+}
+function syncPolling() {
+  watchSessions();
+  watchDevices();
+}
+$('auto-sessions').onchange = watchSessions;
+$('running-sessions').ontoggle = watchSessions;
 $('device-select').onchange = () => {
   resetCopyFeedback();
   $('device-caps').value = '';
@@ -295,6 +313,11 @@ function showNotice(data) {
 }
 
 const messageHandlers = {
+  windowFocus: (data) => {
+    if (focused === data.focused) return;
+    focused = data.focused;
+    syncPolling();
+  },
   storageState: ({ text }) => {
     $('storage-state').textContent = text;
   },

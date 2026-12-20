@@ -308,7 +308,7 @@ export class AppiumServerController {
       if ((await this.isReachable(serverUrl, signal)) && this.process === child)
         return;
       signal.throwIfAborted();
-      await delay(250, undefined, { signal });
+      await delay(1000, undefined, { signal });
     }
     if (this.process === child) {
       this.postState();

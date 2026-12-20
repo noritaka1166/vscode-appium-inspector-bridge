@@ -61,6 +61,10 @@ export function createLauncherRouter({
       return true;
     }
     if (message.type !== 'ready') return false;
+    post({
+      type: 'windowFocus',
+      focused: vscode.window.state?.focused ?? true,
+    });
     inspector.replay();
     storageController.showStorageState();
     configuration.showDiscoveryState();
@@ -142,7 +146,12 @@ export function createLauncherRouter({
       case 'exportLogs':
         return history.export(vscode);
       case 'pollDevices':
-        if (!vscode.workspace.isTrusted || !visible()) return;
+        if (
+          !vscode.workspace.isTrusted ||
+          !visible() ||
+          vscode.window.state?.focused === false
+        )
+          return;
         return devices.loadDevices(true);
       case 'listDevices':
         return devices.loadDevices();
@@ -173,6 +182,11 @@ export function createLauncherRouter({
       }
       case 'pollSessions':
       case 'listSessions':
+        if (
+          message.type === 'pollSessions' &&
+          vscode.window.state?.focused === false
+        )
+          return;
         return sessions.loadSessions(
           message.serverUrl,
           message.type === 'pollSessions',

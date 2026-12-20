@@ -107,7 +107,7 @@ test('device polling runs only while expanded, enabled and visible, and skips bu
     if (!elements.has(id)) elements.set(id, { value: '', checked: true });
     return elements.get(id);
   };
-  let tick, visibility;
+  let tick, visibility, receive;
   const main = { inert: false };
   const document = {
     getElementById,
@@ -120,7 +120,9 @@ test('device polling runs only while expanded, enabled and visible, and skips bu
     document,
     window: {
       appiumInspectorBridgeProtocol: ['pollDevices'],
-      addEventListener() {},
+      addEventListener(_, callback) {
+        receive = callback;
+      },
     },
     acquireVsCodeApi: () => ({
       getState: () => undefined,
@@ -153,6 +155,10 @@ test('device polling runs only while expanded, enabled and visible, and skips bu
   document.hidden = false;
   visibility();
   assert.equal(messages.length, 3);
+  receive({ data: { type: 'windowFocus', focused: false } });
+  assert.equal(tick, undefined);
+  receive({ data: { type: 'windowFocus', focused: true } });
+  assert.equal(messages.length, 4);
   auto.checked = false;
   auto.onchange();
   assert.equal(tick, undefined);
@@ -198,4 +204,24 @@ test('Android dialogs show relevant guidance and refresh only on confirmation', 
     approve = true;
     assert.equal(await androidHelp(window, issue), true);
   }
+});
+
+test('log compaction preserves the newest 5000 entries in order', async () => {
+  const history = new LogHistory();
+  for (let i = 0; i < 6500; i++) history.record(`line-${i}`);
+  let content;
+  await history.export({
+    window: { showSaveDialog: async () => ({}), showInformationMessage() {} },
+    workspace: {
+      fs: {
+        writeFile: async (_, bytes) => {
+          content = bytes.toString();
+        },
+      },
+    },
+  });
+  const lines = content.trim().split('\n');
+  assert.equal(lines.length, 5000);
+  assert.equal(lines[0], 'line-1500');
+  assert.equal(lines.at(-1), 'line-6499');
 });

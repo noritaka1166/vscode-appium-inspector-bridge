@@ -44,6 +44,8 @@ export class ConnectionMonitor {
   private timer?: ReturnType<typeof setTimeout>;
   private controller?: AbortController;
   private generation = 0;
+  private failures = 0;
+  private focused = true;
   private state?: ConnectionState;
   constructor(
     private readonly publish: (state: ConnectionState) => void,
@@ -52,7 +54,7 @@ export class ConnectionMonitor {
       url: string,
       signal?: AbortSignal,
     ) => Promise<boolean> = (url, signal) => probeServer(url, fetch, signal),
-    private readonly interval = 5000,
+    private readonly interval?: number,
   ) {}
 
   watch(raw: string): void {
@@ -66,8 +68,31 @@ export class ConnectionMonitor {
     this.publish({ ...this.state });
     void this.poll(this.generation);
   }
+  setFocused(focused: boolean): void {
+    if (this.focused === focused) return;
+    this.focused = focused;
+    if (!this.state || this.controller) return;
+    if (focused) this.refresh();
+    else this.schedule();
+  }
+
+  refresh(): void {
+    if (!this.state || this.controller) return;
+    if (this.timer) clearTimeout(this.timer);
+    void this.poll(this.generation);
+  }
+
+  // A foreground status request also supplies the next monitoring result.
+  record(raw: string, connected: boolean): void {
+    if (!this.state || this.state.url !== serverKey(raw)) return;
+    this.generation++;
+    this.controller?.abort();
+    this.controller = undefined;
+    this.update(connected);
+  }
+
   private async poll(generation: number): Promise<void> {
-    if (!this.state) return;
+    if (!this.state || generation !== this.generation) return;
     const controller = new AbortController();
     this.controller = controller;
     const connected = await this.probe(this.state.url, controller.signal).catch(
@@ -75,22 +100,41 @@ export class ConnectionMonitor {
     );
     if (generation !== this.generation) return;
     this.controller = undefined;
+    this.update(connected);
+  }
+
+  private update(connected: boolean): void {
+    if (!this.state) return;
+    this.failures = connected ? 0 : Math.min(3, this.failures + 1);
     let owner = this.state.owner;
     if (this.managed(this.state.url)) owner = 'managed';
     else if (connected) owner = 'external';
-    this.state = {
-      ...this.state,
-      status: connected ? 'connected' : 'disconnected',
-      owner,
-    };
-    this.publish({ ...this.state });
-    this.timer = setTimeout(() => void this.poll(generation), this.interval);
+    const status = connected ? 'connected' : 'disconnected';
+    if (this.state.status !== status || this.state.owner !== owner) {
+      this.state = { ...this.state, status, owner };
+      this.publish({ ...this.state });
+    }
+    if (this.state) this.schedule();
+  }
+
+  private schedule(): void {
+    if (this.timer) clearTimeout(this.timer);
+    const generation = this.generation;
+    const delay = this.focused
+      ? [5000, 15000, 30000, 60000][this.failures]
+      : 60000;
+    this.timer = setTimeout(
+      () => void this.poll(generation),
+      this.interval ?? delay,
+    );
     // Extension hosts run on Node.js. Do not keep VS Code or the test process alive
     // solely for a background health check.
     const timer = this.timer;
     timer.unref?.();
   }
   dispose(): void {
+    this.state = undefined;
+    this.failures = 0;
     this.generation++;
     this.controller?.abort();
     this.controller = undefined;

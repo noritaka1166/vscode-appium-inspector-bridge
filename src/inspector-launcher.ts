@@ -33,7 +33,7 @@ export function createInspectorLauncher({
   vscode: Pick<typeof VSCode, 'workspace' | 'window'>;
   post: (message: unknown) => void;
   appiumServer: Pick<AppiumServerController, 'isReachable' | 'start'>;
-  connectionMonitor: Pick<ConnectionMonitor, 'watch'>;
+  connectionMonitor: Pick<ConnectionMonitor, 'watch' | 'record'>;
   inspectorPanels: Pick<
     InspectorPanelManager,
     'open' | 'revealExisting' | 'switchTab'
@@ -82,8 +82,10 @@ export function createInspectorLauncher({
     } catch {
       return;
     }
-    const occupied =
-      !(await appiumServer.isReachable(url)) && (await portInUse(url));
+    const reachable = await appiumServer.isReachable(url, lifetime.signal);
+    if (lifetime.signal.aborted) return;
+    connectionMonitor.record(url, reachable);
+    const occupied = !reachable && (await portInUse(url, lifetime.signal));
     if (raw === currentUrl)
       post({
         type: 'portCheck',
@@ -93,9 +95,9 @@ export function createInspectorLauncher({
 
   async function reconnect(serverUrl: string): Promise<void> {
     const url = serverKey(serverUrl);
-    refreshMonitor(serverUrl);
     const reachable = await probeServer(url, fetch, lifetime.signal);
     if (lifetime.signal.aborted) return;
+    connectionMonitor.record(url, reachable);
     if (!reachable)
       throw new Error(
         t(
@@ -177,19 +179,18 @@ export function createInspectorLauncher({
       publishStartup();
     }
     if (!serverOnly) return openOfficial(serverUrl, { device });
-    refreshMonitor(serverUrl);
     void vscode.window.showInformationMessage(
       t('Appium Server に接続しました。', 'Connected to Appium Server.'),
     );
   }
 
   async function ensureServer(serverUrl: string, signal: AbortSignal) {
-    refreshMonitor(serverUrl);
     const reachable = await appiumServer.isReachable(
       serverKey(serverUrl),
       signal,
     );
     signal.throwIfAborted();
+    connectionMonitor.record(serverUrl, reachable);
     if (reachable) return;
     const occupied =
       vscode.workspace.isTrusted && (await portInUse(serverUrl, signal));
@@ -220,6 +221,7 @@ export function createInspectorLauncher({
     const discovery = await confirmDiscovery();
     signal.throwIfAborted();
     await appiumServer.start(serverUrl, discovery, signal);
+    connectionMonitor.record(serverUrl, true);
   }
 
   async function openOfficial(

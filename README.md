@@ -92,6 +92,14 @@ Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** ch
 - Use **Select Device and Open**, **Switch Inspector Tab**, **Manage Server Profiles** or **Reconnect** to move between devices and servers.
 - Errors include recovery actions. **Export Redacted Logs** saves recent output from the current extension host. Review the file before sharing.
 
+### Background refresh
+
+The extension checks connected servers every five seconds. After consecutive failures it waits 15, 30 and then 60 seconds between checks. During managed server startup, a separate readiness check runs once per second.
+
+When the VS Code window loses focus, connection checks slow to once per minute and automatic device and session refreshes pause. Returning to the window refreshes the connection and visible lists with automatic refresh enabled. Choose **Reconnect** to check immediately after starting an external server.
+
+Preflight reuses successful environment checks for 30 seconds for the same Appium executable and working directory. Manual **Environment Check** and post-installation checks always run fresh.
+
 ### Cancel startup
 
 During preflight or while waiting for the server to respond, choose **Cancel Startup** in the sidebar or **Stop Server** in the Command Palette. If this launch created a process, the extension waits for it to exit. External servers remain running. Stopping an already running managed server still requires confirmation.

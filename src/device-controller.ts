@@ -17,6 +17,7 @@ export function createDeviceController({
   listDevices: () => Promise<DeviceReport>;
 }) {
   let deviceReport: DeviceReport | undefined;
+  let scanning: Promise<void> | undefined;
 
   function publishDevices(report: DeviceReport) {
     post({
@@ -35,6 +36,15 @@ export function createDeviceController({
           'Trust this workspace before listing devices with adb or xcrun.',
         ),
       );
+    if (!scanning) {
+      scanning = scan(background).finally(() => {
+        scanning = undefined;
+      });
+    }
+    return scanning;
+  }
+
+  async function scan(background: boolean) {
     const report = await listDevices();
     if (background && JSON.stringify(report) === JSON.stringify(deviceReport))
       return;

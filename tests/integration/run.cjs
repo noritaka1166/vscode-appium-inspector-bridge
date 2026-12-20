@@ -59,6 +59,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     throw new Error('Could not connect to VS Code browser debugging');
   try {
     const frame = await findSidebar(browser, deadline, signal);
+    await frame.page().bringToFront();
     const input = frame.locator('#server-url');
     await frame.waitForFunction(
       () => document.querySelector('#copy-caps')?.hidden === true,
