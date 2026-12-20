@@ -1,5 +1,6 @@
 import type * as VSCode from 'vscode';
 import type { runLoggedCommand } from './command-runner';
+import { chooseDriver, driverResult } from './driver-management';
 import type { AppiumRuntime, EnvironmentReport } from './environment';
 import { runSetup } from './experience';
 import { t } from './i18n';
@@ -157,55 +158,84 @@ export function createEnvironmentController({
     });
   }
 
+  let managingDrivers = false;
   async function showDriverGuide(): Promise<void> {
-    const choices = [
-      {
-        label: t('Android（UiAutomator2）', 'Android (UiAutomator2)'),
-        description: 'appium driver install uiautomator2',
-      },
-      ...(process.platform === 'darwin'
-        ? [
-            {
-              label: t('iOS（XCUITest）', 'iOS (XCUITest)'),
-              description: 'appium driver install xcuitest',
-            },
-          ]
-        : []),
-    ];
-    const choice = await vscode.window.showQuickPick(choices, {
-      placeHolder: t(
-        '導入する対象プラットフォームを選択してください',
-        'Choose the target platform to install',
-      ),
-    });
-    if (!choice) return;
-    const copy = clipboardEnabled();
-    if (copy) await vscode.env.clipboard.writeText(choice.description);
-    if (!visible() || !copy)
-      void vscode.window.showInformationMessage(
+    if (managingDrivers) return;
+    managingDrivers = true;
+    try {
+      await manageDrivers();
+    } finally {
+      managingDrivers = false;
+    }
+  }
+
+  function requireTrust() {
+    if (!vscode.workspace.isTrusted)
+      throw new Error(
         t(
-          `ターミナルで実行してください: ${choice.description}`,
-          `Run in a terminal: ${choice.description}`,
+          'ドライバーの管理にはワークスペースの信頼が必要です。',
+          'Trust the workspace before managing drivers.',
         ),
       );
-    output.appendLine(
-      `${t('ドライバー導入コマンド', 'Driver installation command')}: ${choice.description}`,
-    );
-    post({
-      type: 'notice',
-      level: 'success',
-      text: !copy
-        ? choice.description
-        : t(
-            `コマンドをクリップボードへコピーしました: ${choice.description}`,
-            `Command copied to clipboard: ${choice.description}`,
-          ),
+  }
+
+  async function manageDrivers() {
+    requireTrust();
+    const runtime = await resolveAppiumRuntime().catch(() => {
+      throw new Error(
+        t(
+          'Appium が見つかりません。初回セットアップで導入してください。',
+          'Appium not found. Use the Setup Wizard to install it.',
+        ),
+      );
     });
+    const check = () => inspectEnvironment(undefined, false, runtime);
+    const selected = await chooseDriver(
+      vscode.window,
+      runtime,
+      await check(),
+      clipboardEnabled(),
+    );
+    if (!selected) return;
+    requireTrust();
+    const { driver, copy } = selected;
+    if (copy) {
+      if (!clipboardEnabled()) return;
+      await vscode.env.clipboard.writeText(driver.detail);
+      notify(t('コマンドをコピーしました。', 'Command copied.'));
+      return;
+    }
+    if (running())
+      throw new Error(
+        t(
+          'ドライバーの変更前に Server を停止してください。',
+          'Stop the server before changing drivers.',
+        ),
+      );
+    invalidate();
+    post({ type: 'loading', active: true, label: driver.detail });
+    output.show(true);
+    output.appendLine(driver.detail);
+    await run(runtime.executable, driver.args, {
+      output,
+      cwd: runtime.cwd,
+      failure: t(
+        'ドライバーの変更に失敗しました。出力ログと Appium の互換性を確認してください。',
+        'Driver operation failed. Check Logs and Appium compatibility.',
+      ),
+    });
+    notify(driverResult(await check(), driver));
+  }
+
+  function notify(text: string) {
+    post({ type: 'notice', level: 'success', text });
+    if (!visible()) void vscode.window.showInformationMessage(text);
   }
 
   async function inspectEnvironment(
     signal?: AbortSignal,
     allowCached = false,
+    selectedRuntime?: AppiumRuntime,
   ): Promise<EnvironmentReport> {
     if (!vscode.workspace.isTrusted)
       throw new Error(
@@ -214,7 +244,8 @@ export function createEnvironmentController({
           'Trust this workspace before checking the Appium environment.',
         ),
       );
-    const runtime = await resolveAppiumRuntime().catch(() => undefined);
+    const runtime =
+      selectedRuntime ?? (await resolveAppiumRuntime().catch(() => undefined));
     signal?.throwIfAborted();
     if (
       allowCached &&

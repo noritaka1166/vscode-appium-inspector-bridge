@@ -82,6 +82,7 @@ $('auto-devices').onchange = watchDevices;
 $('device-tools').ontoggle = watchDevices;
 document.addEventListener('visibilitychange', syncPolling);
 $('logs').onclick = () => send('showOutput');
+$('manage-drivers').onclick = () => send('showDriverGuide');
 $('check-environment').onclick = () => send('checkEnvironment');
 $('list-devices').onclick = () => send('listDevices');
 $('list-sessions').onclick = () => {

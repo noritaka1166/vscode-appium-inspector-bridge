@@ -54,7 +54,7 @@ export function webviewText(language?: string): UiText {
         fix: '対処する',
         installAppium: 'Appium 3 をインストール',
         installOfficial: 'Inspector プラグインをインストール',
-        showDriverGuide: 'ドライバーの導入方法を表示',
+        showDriverGuide: 'Appium ドライバーを管理',
         noSessions: '起動中セッションはありません',
         attach: 'Attach',
         copied: '✓ コピーしました',
@@ -80,7 +80,7 @@ export function webviewText(language?: string): UiText {
         fix: 'Fix',
         installAppium: 'Install Appium 3',
         installOfficial: 'Install Inspector plugin',
-        showDriverGuide: 'Show driver installation options',
+        showDriverGuide: 'Manage Appium Drivers',
         noSessions: 'No running sessions found',
         attach: 'Attach',
         copied: '✓ Copied',
@@ -379,6 +379,7 @@ export function launcherHtml(
         <button id="export-logs">${ja ? 'ログを保存' : 'Export Logs'}</button>
       </div>
       <button id="export-diagnostics">${ja ? '診断レポートを作成' : 'Create Diagnostic Report'}</button>
+      <button id="manage-drivers">${ja ? 'Appium ドライバーを管理' : 'Manage Appium Drivers'}</button>
       <button id="check-environment">${labels.check}</button>
       <details id="running-sessions">
         <summary>${labels.sessions}</summary>

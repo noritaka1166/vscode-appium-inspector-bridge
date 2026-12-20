@@ -23,6 +23,7 @@ export function registerCommands(
     'stopServer',
     'selectDevice',
     'switchTab',
+    'showDriverGuide',
     'exportDiagnostics',
     'exportLogs',
     'serverProfiles',

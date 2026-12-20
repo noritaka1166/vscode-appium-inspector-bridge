@@ -61,6 +61,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     const frame = await findSidebar(browser, deadline, signal);
     await frame.page().bringToFront();
     const input = frame.locator('#server-url');
+    await frame.locator('#manage-drivers').waitFor({ timeout: 10000 });
     await frame.locator('#export-diagnostics').waitFor({ timeout: 10000 });
     await frame.waitForFunction(
       () => document.querySelector('#copy-caps')?.hidden === true,

@@ -193,6 +193,7 @@ export function recoveryActions(
     case 'startOfficial':
     case 'checkEnvironment':
     case 'installAppium':
+    case 'showDriverGuide':
     case 'installOfficial':
       return [setup, logs];
     default:
@@ -235,7 +236,7 @@ export async function runSetup(
           'Inspector プラグインを導入',
           'Install Inspector Plugin',
         ),
-        showDriverGuide: t('ドライバーの導入方法', 'Driver Instructions'),
+        showDriverGuide: t('Appium ドライバーを管理', 'Manage Appium Drivers'),
       };
       return [
         { label: labels[action], detail: item.detail, run: steps[action] },

@@ -372,8 +372,8 @@ export async function checkEnvironment(
                 'No drivers are installed. Inspector can open, but starting a session requires a driver.',
               ),
               action: t(
-                'Android: appium driver install uiautomator2\niOS（macOS）: appium driver install xcuitest\n対象に合うものをターミナルで導入してください。',
-                'Android: appium driver install uiautomator2\niOS (macOS): appium driver install xcuitest\nInstall the driver that matches your target in a terminal.',
+                'Android: appium driver install uiautomator2\niOS（macOS）: appium driver install xcuitest\n「Appium ドライバーを管理」から導入できます。',
+                'Android: appium driver install uiautomator2\niOS (macOS): appium driver install xcuitest\nChoose Manage Appium Drivers to install a driver.',
               ),
               remediation: 'showDriverGuide',
             };

@@ -68,6 +68,11 @@ export class LauncherController {
       case 'pollSessions':
       case 'listSessions':
         return `sessions:${message.serverUrl}`;
+      // Setup and startup share the same Appium installation.
+      case 'setupWizard':
+      case 'showDriverGuide':
+      case 'installAppium':
+      case 'installOfficial':
       case 'choosePort':
       case 'retryStartup':
       case 'startServer':
@@ -129,10 +134,7 @@ export function getLoadingLabel(message: LauncherMessage): string | undefined {
     case 'installAppium':
       return t('Appium 3 をインストールしています…', 'Installing Appium 3…');
     case 'showDriverGuide':
-      return t(
-        'ドライバーの導入方法を準備しています…',
-        'Preparing driver options…',
-      );
+      return t('ドライバーを確認しています…', 'Preparing driver options…');
     case 'openDevice':
     case 'startOfficial':
       return t(

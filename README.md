@@ -17,7 +17,7 @@ An unofficial VS Code extension that embeds the official Appium Inspector web UI
 - Open the official Appium Inspector plugin inside VS Code.
 - Install the Inspector plugin, start or stop a local Appium Server, and view its logs.
 - Check the local Appium version, Inspector plugin, and installed drivers before starting a server.
-- Offer guided remediation from Environment Check, including Appium installation, Inspector plugin installation, and driver installation commands.
+- Offer guided remediation from Environment Check, including Appium installation, Inspector plugin installation, and driver installation and updates.
 - Show connection status and reconnect without creating a new session.
 - Open multiple independent Inspector tabs, automatically placing additional tabs beside the first for side-by-side Android and iOS sessions.
 - List running sessions on the selected Appium Server and attach one in a new Inspector tab.
@@ -85,7 +85,9 @@ Appium 3 protects the session list behind its `session_discovery` insecure featu
 
 ### Commands and connection status
 
-Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** checks the environment, guides installation and offers to launch Inspector. Run the suggested driver command in a terminal.
+Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** checks the environment, guides installation and offers to launch Inspector.
+
+Open **Manage Appium Drivers** from the sidebar or Command Palette to install UiAutomator2 for Android or XCUITest for iOS (macOS only). Installed drivers show the current version and an update action. Stop your servers and review the Appium executable and command before confirming in a trusted workspace. Updates omit `--unsafe`. The extension verifies installed versions after execution. If clipboard integration is enabled, you can choose **Copy Command** instead of running it.
 
 - Click the connection indicator in the status bar to open the sidebar. A connected server may still be unable to start a session.
 - **Start Server** checks the selected endpoint and starts Appium if needed without opening Inspector. **Stop Server** only stops an extension-managed server.
