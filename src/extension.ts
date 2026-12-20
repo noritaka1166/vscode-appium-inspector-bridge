@@ -168,6 +168,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const inspector = createInspectorLauncher({
+    output,
     vscode,
     post,
     appiumServer,

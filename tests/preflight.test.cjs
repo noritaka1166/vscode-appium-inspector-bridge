@@ -10,6 +10,7 @@ function setup({
   remediation,
   issue,
   occupied = false,
+  scanGate,
 } = {}) {
   let provider,
     checks = 0,
@@ -82,6 +83,7 @@ function setup({
           ...require('../out/devices'),
           listDevices: async () => {
             scans++;
+            if (scanGate) await scanGate;
             return {
               devices: [
                 {
@@ -146,7 +148,10 @@ test('manual check posts results, replays them on ready, and clears loading', as
   await host.view.receive({ type: 'checkEnvironment' });
   assert.equal(host.checks(), 1);
   assert.ok(host.events.some((m) => m.type === 'environment'));
-  assert.equal(host.events.at(-1).active, false);
+  assert.equal(
+    host.events.filter((m) => m.type === 'loading').at(-1).active,
+    false,
+  );
   await host.view.receive({ type: 'ready' });
   assert.equal(host.events.filter((m) => m.type === 'environment').length, 2);
 });
@@ -241,6 +246,7 @@ test('failed prerequisites point directly to the relevant installer', async () =
 test('manual diagnostics expose port and Android guidance without launching anything', async () => {
   const h = setup({ issue: 'checkSdk', occupied: true });
   await h.view.receive({ type: 'checkEnvironment' });
+  await new Promise((resolve) => setImmediate(resolve));
   assert.ok(h.events.find((e) => e.type === 'portCheck').text.includes('4723'));
   assert.equal(
     h.events.find((e) => e.type === 'devices').action.type,
@@ -248,3 +254,78 @@ test('manual diagnostics expose port and Android guidance without launching anyt
   );
   assert.equal(h.spawns(), 0);
 });
+
+test('hung preflight times out and a late result cannot start a server', async (t) => {
+  const { createInspectorLauncher } = require('../out/inspector-launcher');
+  const { StartupError } = require('../out/recovery');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = Promise.withResolvers();
+  const entered = Promise.withResolvers();
+  const events = [];
+  let starts = 0;
+  const launcher = createInspectorLauncher({
+    output: { appendLine() {} },
+    vscode: {
+      workspace: { isTrusted: true },
+      window: { showInformationMessage() {} },
+    },
+    post: (m) => events.push(m),
+    connectionMonitor: { record() {} },
+    appiumServer: {
+      isReachable: async () => false,
+      start: async () => {
+        starts++;
+      },
+    },
+    portInUse: async () => false,
+    inspectEnvironment: async (signal) => {
+      entered.resolve(signal);
+      return pending.promise;
+    },
+    confirmDiscovery: async () => false,
+  });
+  const launch = launcher.launch({
+    serverUrl: launcher.currentUrl,
+    serverOnly: true,
+  });
+  const signal = await entered.promise;
+  t.mock.timers.tick(35000);
+  await assert.rejects(
+    launch,
+    (e) => e instanceof StartupError && e.reason === 'timeout',
+  );
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(events.at(-1), { type: 'startupState', active: false });
+  pending.resolve({ canStart: true });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(starts, 0);
+  await launcher.retryLaunch('retryStartup');
+  assert.equal(starts, 1);
+});
+
+for (const blocked of ['devices', 'portCheck']) {
+  test(
+    'manual check unlocks the sidebar while waiting for ' + blocked,
+    async () => {
+      const gate = Promise.withResolvers();
+      const h = setup(
+        blocked === 'devices'
+          ? { scanGate: gate.promise }
+          : { occupied: gate.promise },
+      );
+      const check = h.view.receive({ type: 'checkEnvironment' });
+      await new Promise((resolve) => setImmediate(resolve));
+      const before = h.events.slice();
+      gate.resolve(true);
+      await check;
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.ok(before.some((m) => m.type === 'environment'));
+      assert.equal(
+        before.filter((m) => m.type === 'loading').at(-1).active,
+        false,
+      );
+      assert.ok(!before.some((m) => m.type === blocked));
+      assert.ok(h.events.some((m) => m.type === blocked));
+    },
+  );
+}

@@ -19,6 +19,7 @@ import { choosePort, StartupError } from './recovery';
 import { openRemoteInspector } from './remote-inspector';
 
 export function createInspectorLauncher({
+  output,
   vscode,
   post,
   appiumServer,
@@ -31,6 +32,7 @@ export function createInspectorLauncher({
   fetch,
   hasView,
 }: {
+  output: Pick<VSCode.OutputChannel, 'appendLine'>;
   vscode: Pick<typeof VSCode, 'workspace' | 'window'>;
   post: (message: unknown) => void;
   appiumServer: Pick<AppiumServerController, 'isReachable' | 'start'>;
@@ -185,18 +187,35 @@ export function createInspectorLauncher({
     );
   }
 
-  async function ensureServer(serverUrl: string, signal: AbortSignal) {
+  function progress(label: string) {
+    output.appendLine(label);
+    post({ type: 'loading', active: true, label });
+  }
+
+  async function needsServer(serverUrl: string, signal: AbortSignal) {
+    progress(
+      t(
+        'Appium Server への接続を確認しています…',
+        'Checking Appium Server connectivity…',
+      ),
+    );
     const reachable = await appiumServer.isReachable(
       serverKey(serverUrl),
       signal,
     );
     signal.throwIfAborted();
     connectionMonitor.record(serverUrl, reachable);
-    if (reachable) return;
+    if (reachable) return false;
+    progress(
+      t('ポートの使用状況を確認しています…', 'Checking port availability…'),
+    );
     const occupied =
       vscode.workspace.isTrusted && (await portInUse(serverUrl, signal));
     signal.throwIfAborted();
     if (occupied) throw new StartupError('occupied', serverUrl);
+    progress(
+      t('Appium の実行環境を確認しています…', 'Checking the Appium runtime…'),
+    );
     const report = await inspectEnvironment(signal);
     signal.throwIfAborted();
     if (!report.canStart) {
@@ -214,13 +233,40 @@ export function createInspectorLauncher({
         fix === 'installAppium' || fix === 'installOfficial' ? fix : undefined,
       );
     }
-    post({
-      type: 'loading',
-      active: true,
-      label: t('Appium Server を起動しています…', 'Starting Appium Server…'),
+    return true;
+  }
+
+  async function ensureServer(serverUrl: string, signal: AbortSignal) {
+    // Allow two 15s CLI stages plus the status and port probes.
+    const deadline = new AbortController();
+    const checks = AbortSignal.any([signal, deadline.signal]);
+    const timer = setTimeout(
+      () => deadline.abort(new StartupError('timeout', serverUrl)),
+      35000,
+    );
+    let abort!: () => void;
+    const stopped = new Promise<never>((_, reject) => {
+      abort = () => reject(checks.reason);
+      checks.addEventListener('abort', abort, { once: true });
     });
+    try {
+      checks.throwIfAborted();
+      if (!(await Promise.race([needsServer(serverUrl, checks), stopped])))
+        return;
+      checks.throwIfAborted();
+    } finally {
+      clearTimeout(timer);
+      checks.removeEventListener('abort', abort);
+    }
+    progress(
+      t(
+        'セッション検出の設定を確認しています…',
+        'Checking session discovery settings…',
+      ),
+    );
     const discovery = await confirmDiscovery();
     signal.throwIfAborted();
+    progress(t('Appium Server を起動しています…', 'Starting Appium Server…'));
     await appiumServer.start(serverUrl, discovery, signal);
     connectionMonitor.record(serverUrl, true);
   }

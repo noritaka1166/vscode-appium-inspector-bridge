@@ -128,6 +128,17 @@ export function createLauncherRouter({
     });
   }
 
+  function refreshDiagnostics(message: LauncherMessage) {
+    const failed = (error: unknown) => {
+      const text = error instanceof Error ? error.message : String(error);
+      output.appendLine(redactLogLine(text));
+      reportFailure(message, text, error);
+    };
+    // Neither supplemental check should keep the environment report behind the overlay.
+    void devices.loadDevices().catch(failed);
+    void inspector.checkLocalPort(inspector.currentUrl).catch(failed);
+  }
+
   async function dispatchMessage(message: LauncherMessage): Promise<void> {
     switch (message.type) {
       case 'manageTrust':
@@ -241,10 +252,7 @@ export function createLauncherRouter({
         return inspector.reconnect(message.serverUrl);
       case 'checkEnvironment':
         await environment.inspectEnvironment();
-        await Promise.all([
-          devices.loadDevices(),
-          inspector.checkLocalPort(inspector.currentUrl),
-        ]);
+        refreshDiagnostics(message);
         return;
       case 'installOfficial':
         return environment.installOfficial();
