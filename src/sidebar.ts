@@ -1,6 +1,16 @@
 import type * as VSCode from 'vscode';
+import { normalizeServerUrl } from './connection';
 import { launcherHtml } from './official';
 import { type LauncherMessage, parseLauncherMessage } from './webview-protocol';
+
+function validatedUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return;
+  try {
+    return normalizeServerUrl(raw);
+  } catch {
+    return;
+  }
+}
 
 export function createSidebar(
   vscode: Pick<typeof VSCode, 'window' | 'Uri'>,
@@ -23,7 +33,16 @@ export function createSidebar(
     return vscode.window.registerWebviewViewProvider(
       'appiumInspectorBridge.sidebar',
       {
-        resolveWebviewView(webviewView: VSCode.WebviewView): void {
+        resolveWebviewView(
+          webviewView: VSCode.WebviewView,
+          context: VSCode.WebviewViewResolveContext,
+        ): void {
+          const saved = context?.state;
+          const initialUrl = validatedUrl(
+            saved && typeof saved === 'object' && 'serverUrl' in saved
+              ? saved.serverUrl
+              : undefined,
+          );
           sidebar = webviewView;
           const webview = webviewView.webview;
           views.add(webview);
@@ -41,11 +60,24 @@ export function createSidebar(
               .toString(),
             webview.cspSource,
             displayLanguage,
+            initialUrl,
           );
           webview.onDidReceiveMessage(
             (value: unknown): Thenable<void> | undefined => {
               const message = parseLauncherMessage(value);
-              return message ? handle(message) : undefined;
+              if (!message) return;
+              if (message.type === 'watchServer') {
+                const serverUrl = validatedUrl(message.serverUrl);
+                // Invalidate the old monitor without echoing rejected credentials.
+                if (!serverUrl)
+                  return handle({ type: 'watchServer', serverUrl: '' });
+                void webview.postMessage({
+                  type: 'serverUrlValidated',
+                  requestedUrl: message.serverUrl,
+                  serverUrl,
+                });
+              }
+              return handle(message);
             },
           );
           webviewView.onDidDispose(() => {

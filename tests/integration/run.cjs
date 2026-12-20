@@ -134,7 +134,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     );
     assert.equal(await input.inputValue(), 'http://127.0.0.1:4723');
     assert.ok(await frame.locator('#stop').isDisabled());
-    await input.fill('http://example.com');
+    await input.fill('http://test:dummy-password@127.0.0.1:4723');
     await input.press('Tab');
     await state.waitFor({ state: 'visible', timeout: 10000 });
     await frame.waitForFunction(
@@ -145,6 +145,11 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       { timeout: 10000 },
     );
     assert.equal(await input.getAttribute('aria-invalid'), 'true');
+    assert.doesNotMatch(await state.innerText(), /dummy-password/);
+    assert.equal(await frame.evaluate(() => vscode.getState()), null);
+    console.log(
+      'PASS rejected credentials stay out of Webview state and feedback',
+    );
     await input.fill(serverUrl);
     await input.press('Tab');
     await frame.waitForFunction(
@@ -155,6 +160,9 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       { timeout: 10000 },
     );
     assert.ok((await state.innerText()).includes(serverUrl));
+    assert.deepEqual(await frame.evaluate(() => vscode.getState()), {
+      serverUrl,
+    });
     await frame
       .page()
       .locator('.statusbar-item')

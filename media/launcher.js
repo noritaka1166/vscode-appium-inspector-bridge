@@ -22,8 +22,9 @@ const text = window.appiumInspectorBridgeText || {
   running: 'Running',
   stopped: 'Stopped',
 };
-const previous = vscode.getState();
-if (previous?.serverUrl) $('server-url').value = previous.serverUrl;
+// The host validates previously saved state before rendering the input.
+if (vscode.getState()) vscode.setState(null);
+let pendingUrl;
 let sessionTimer;
 let sessionSnapshot;
 const sessionIds = new WeakMap();
@@ -33,7 +34,10 @@ function resetSessions() {
   $('auto-sessions').checked = false;
   $('session-list').replaceChildren();
 }
-$('server-url').oninput = resetSessions;
+$('server-url').oninput = () => {
+  pendingUrl = undefined;
+  resetSessions();
+};
 $('discovery-settings').onclick = () => send('discoverySettings');
 $('storage-settings').onclick = () => send('storageSettings');
 $('clear-server').onclick = () => send('clearServerSettings');
@@ -42,11 +46,15 @@ $('change-port').onclick = () => send('changePort');
 $('remote').onclick = () => send('openRemote');
 $('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
-  vscode.setState({ serverUrl: $('server-url').value });
+  vscode.setState(null);
   $('port-check').hidden = true;
   $('recovery').replaceChildren();
-  send('watchServer');
+  watchServer();
 };
+function watchServer() {
+  pendingUrl = $('server-url').value;
+  send('watchServer');
+}
 function send(type, details = {}) {
   if (!protocol.has(type)) return;
   vscode.postMessage({ type, serverUrl: $('server-url').value, ...details });
@@ -434,7 +442,17 @@ const messageHandlers = {
     $('port-note').textContent = text;
   },
   devices: showDevices,
-  restoreServer: () => send('watchServer'),
+  restoreServer: watchServer,
+  serverUrlValidated: ({ requestedUrl, serverUrl }) => {
+    if (
+      !pendingUrl ||
+      requestedUrl !== pendingUrl ||
+      requestedUrl !== $('server-url').value
+    )
+      return;
+    pendingUrl = undefined;
+    vscode.setState({ serverUrl });
+  },
   profileSelected: ({ serverUrl }) => {
     resetSessions();
     $('server-url').value = serverUrl;

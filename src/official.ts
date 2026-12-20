@@ -250,6 +250,7 @@ export function launcherHtml(
   style: string,
   cspSource: string,
   language?: string,
+  initialUrl = 'http://127.0.0.1:4723',
 ): string {
   const nonce = randomUUID(),
     ja = japanese(language),
@@ -365,7 +366,7 @@ export function launcherHtml(
   <body>
     <main>
       <h1>Appium Inspector Bridge</h1>
-      <label>Appium Server URL<input id="server-url" value="http://127.0.0.1:4723" spellcheck="false" aria-describedby="connection-state"></label>
+      <label>Appium Server URL<input id="server-url" value="${escapeHtml(initialUrl)}" autocomplete="off" spellcheck="false" aria-describedby="connection-state"></label>
       <p id="connection-state" role="status" aria-atomic="true">${labels.connection}</p>
       <div class="row">
         <button id="profiles">${labels.profiles}</button>
