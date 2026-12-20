@@ -208,6 +208,7 @@ export class InspectorPanelManager implements vscode.Disposable {
                   path: new URL(normalizedServerUrl).pathname,
                 }
               : undefined,
+            upstreamHostname: upstream.hostname,
             upstreamPort: upstream.port || '80',
           }).replaceAll('<', String.raw`\u003c`),
         ),

@@ -87,6 +87,16 @@ async function verifyInspector({
     .filter({ hasText: expected })
     .waitFor({ timeout: 8000 });
   assert.equal(await second.locator('#result').textContent(), expected);
+  const remote = await second.evaluate(
+    () => JSON.parse(localStorage.getItem('SESSION_SERVER_PARAMS')).remote,
+  );
+  assert.deepEqual(remote, {
+    hostname: '127.0.0.1',
+    port: new URL(second.url()).port,
+    path: '/',
+    ssl: false,
+  });
+  console.log('PASS Attach uses the current HTTP relay endpoint');
   assert.equal(await first.locator('#result').textContent(), 'idle');
   assert.equal(
     await second.evaluate(() => localStorage.getItem('PREFERRED_THEME')),

@@ -326,6 +326,7 @@ export function withAttachServer(
       remote: {
         ...remote,
         hostname: server.hostname,
+        ssl: false,
         port: server.port || '80',
         path: server.pathname || '/',
       },

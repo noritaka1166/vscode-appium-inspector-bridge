@@ -9,7 +9,13 @@ const {
   withAttachServer,
 } = require('../out/settings');
 
-function frame(values, port, device, temporary = false) {
+function frame(
+  values,
+  port,
+  device,
+  temporary = false,
+  upstream = new URL('http://127.0.0.1:4723'),
+) {
   let pageUrl = new URL(`http://127.0.0.1:${port}/inspector`);
   class Storage {
     constructor() {
@@ -41,7 +47,8 @@ function frame(values, port, device, temporary = false) {
           device,
           keys: settingKeys,
           token: 'test',
-          upstreamPort: '4723',
+          upstreamHostname: upstream.hostname,
+          upstreamPort: upstream.port || '80',
         }),
       )
       .replace('__BRIDGE_LANGUAGE__', '"ja"'),
@@ -128,9 +135,95 @@ test('attach settings ignore a malformed prior server block', () => {
     'http://127.0.0.1:4723/wd/hub',
   );
   assert.deepEqual(JSON.parse(values.SESSION_SERVER_PARAMS), {
-    remote: { hostname: '127.0.0.1', port: '4723', path: '/wd/hub' },
+    remote: {
+      hostname: '127.0.0.1',
+      port: '4723',
+      path: '/wd/hub',
+      ssl: false,
+    },
   });
   assert.equal(values.SESSION_SERVER_TYPE, '"remote"');
+});
+
+test('Attach clears stale SSL and maps loopback hosts to the relay and back', () => {
+  for (const hostname of ['[::1]', 'localhost', '127.0.0.1']) {
+    const upstream = new URL(`http://${hostname}:80/wd/hub`);
+    const cloud = { hostname: 'grid.example', port: '80', ssl: true };
+    const values = withAttachServer(
+      {
+        SESSION_SERVER_PARAMS: JSON.stringify({
+          remote: {
+            hostname: 'old.example',
+            ssl: true,
+            port: '443',
+            path: '/old',
+          },
+          cloud,
+        }),
+      },
+      upstream.href,
+    );
+    const page = frame(values, '50001', undefined, false, upstream);
+    const params = JSON.parse(
+      page.localStorage.getItem('SESSION_SERVER_PARAMS'),
+    );
+    assert.deepEqual(params.remote, {
+      hostname: '127.0.0.1',
+      port: '50001',
+      ssl: false,
+      path: '/wd/hub',
+    });
+    assert.deepEqual(params.cloud, cloud);
+    params.remote.path = '/new';
+    page.localStorage.setItem('SESSION_SERVER_PARAMS', JSON.stringify(params));
+    const saved = JSON.parse(page.messages.at(-1).values.SESSION_SERVER_PARAMS);
+    assert.deepEqual(saved.remote, {
+      hostname,
+      port: '80',
+      ssl: false,
+      path: '/new',
+    });
+    assert.deepEqual(saved.cloud, cloud);
+  }
+});
+
+test('IPv6 Attach reaches the upstream through the IPv4 relay in temporary mode', async (t) => {
+  const http = require('node:http');
+  const { startInspectorProxy } = require('../out/inspector-proxy');
+  const server = http.createServer((request, response) =>
+    response.end(request.url),
+  );
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '::1', resolve);
+    });
+  } catch (error) {
+    if (['EADDRNOTAVAIL', 'EAFNOSUPPORT'].includes(error.code))
+      return t.skip('IPv6 loopback unavailable');
+    throw error;
+  }
+  t.after(() => server.close());
+  const upstream = new URL(`http://[::1]:${server.address().port}/wd/hub`);
+  const relay = await startInspectorProxy(new URL('/inspector', upstream), '');
+  t.after(() => relay.close());
+  const page = frame(
+    withAttachServer({}, upstream.href),
+    relay.url.port,
+    undefined,
+    true,
+    upstream,
+  );
+  const { remote } = JSON.parse(
+    page.localStorage.getItem('SESSION_SERVER_PARAMS'),
+  );
+  const endpoint = new URL(
+    `${remote.ssl ? 'https' : 'http'}://${remote.hostname}:${remote.port}${remote.path}/status`,
+  );
+  assert.equal(endpoint.origin, relay.url.origin);
+  const response = await fetch(endpoint, { signal: AbortSignal.timeout(3000) });
+  assert.equal(await response.text(), '/wd/hub/status');
+  assert.deepEqual(page.messages, []);
 });
 
 test('independent tabs merge changes and clear only their own stored keys', async () => {

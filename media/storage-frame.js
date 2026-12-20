@@ -42,8 +42,9 @@
     remove = proto.removeItem,
     clear = proto.clear;
   // Only rewrite the remote server endpoint, never capability values or cloud settings.
-  function endpoint(key, text, from, to) {
+  function endpoint(key, text, toRelay) {
     if (!['SAVED_SESSIONS', 'SESSION_SERVER_PARAMS'].includes(key)) return text;
+    const from = toRelay ? config.upstreamPort : location.port;
     const value = JSON.parse(text);
     const servers =
       key === 'SAVED_SESSIONS' ? value.map((item) => item.server) : [value];
@@ -55,19 +56,18 @@
           remote.hostname,
         ) &&
         String(remote.port) === from
-      )
-        remote.port = to;
+      ) {
+        // The relay listens on IPv4 even when Appium is on IPv6.
+        remote.hostname = toRelay ? location.hostname : config.upstreamHostname;
+        remote.port = toRelay ? location.port : config.upstreamPort;
+      }
     }
     return JSON.stringify(value);
   }
   try {
     for (const key of keys) {
       if (Object.hasOwn(config.values, key))
-        set.call(
-          storage,
-          key,
-          endpoint(key, config.values[key], config.upstreamPort, location.port),
-        );
+        set.call(storage, key, endpoint(key, config.values[key], true));
       else remove.call(storage, key);
     }
     if (config.temporary) return;
@@ -75,10 +75,7 @@
       const values = {};
       for (const key of changed) {
         const value = storage.getItem(key);
-        values[key] =
-          value === null
-            ? null
-            : endpoint(key, value, location.port, config.upstreamPort);
+        values[key] = value === null ? null : endpoint(key, value, false);
       }
       parent.postMessage(
         { bridge: config.token, type: 'saveSettings', values },
