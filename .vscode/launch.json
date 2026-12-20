@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Appium Inspector Lite をデバッグ起動",
+      "name": "Appium Inspector Bridge をデバッグ起動",
       "type": "extensionHost",
       "request": "launch",
       "runtimeExecutable": "${execPath}",

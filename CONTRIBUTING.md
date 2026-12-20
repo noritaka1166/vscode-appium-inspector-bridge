@@ -20,7 +20,7 @@ The tests compile TypeScript and include a local HTTP server. Manual testing of 
 
 ## Debug in VS Code
 
-1. Open the project in VS Code, select **Appium Inspector Lite をデバッグ起動** in Run and Debug, and press F5. The launch task compiles the extension and opens an Extension Development Host.
+1. Open the project in VS Code, select **Appium Inspector Bridge をデバッグ起動** in Run and Debug, and press F5. The launch task compiles the extension and opens an Extension Development Host.
 2. In the new window, open the Appium Inspector Bridge activity bar view. To check an Inspector connection, prepare a local Appium Server and the official Inspector plugin as described in the [README](README.md).
 3. Set breakpoints in `src/`. After changing TypeScript, rebuild and restart the debug session. The `npm run watch` command can rebuild automatically.
 
@@ -83,7 +83,7 @@ npm test
 
 ### VS Code でデバッグする
 
-1. プロジェクトを VS Code で開き、「実行とデバッグ」から **Appium Inspector Lite をデバッグ起動** を選んで F5 を押します。起動タスクが拡張機能をコンパイルし、拡張機能開発ホストを開きます。
+1. プロジェクトを VS Code で開き、「実行とデバッグ」から **Appium Inspector Bridge をデバッグ起動** を選んで F5 を押します。起動タスクが拡張機能をコンパイルし、拡張機能開発ホストを開きます。
 2. 新しいウィンドウのアクティビティバーから Appium Inspector Bridge を開きます。Inspector 接続を確認する場合は、[README](README.ja.md) に従ってローカル Appium Server と公式 Inspector プラグインを準備してください。
 3. `src/` にブレークポイントを設定します。TypeScript を変更したら再ビルドしてデバッグを再起動してください。`npm run watch` で自動ビルドもできます。
 
