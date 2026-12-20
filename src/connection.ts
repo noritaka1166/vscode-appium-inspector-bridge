@@ -77,7 +77,13 @@ export class ConnectionMonitor {
   }
 
   refresh(): void {
-    if (!this.state || this.controller) return;
+    if (!this.state) return;
+    // A poll started before the managed process exited can still report success.
+    if (this.state.owner === 'managed' && !this.managed(this.state.url)) {
+      this.watch(this.state.url);
+      return;
+    }
+    if (this.controller) return;
     if (this.timer) clearTimeout(this.timer);
     void this.poll(this.generation);
   }
@@ -106,9 +112,11 @@ export class ConnectionMonitor {
   private update(connected: boolean): void {
     if (!this.state) return;
     this.failures = connected ? 0 : Math.min(3, this.failures + 1);
-    let owner = this.state.owner;
-    if (this.managed(this.state.url)) owner = 'managed';
-    else if (connected) owner = 'external';
+    const owner = this.managed(this.state.url)
+      ? 'managed'
+      : connected
+        ? 'external'
+        : 'unknown';
     const status = connected ? 'connected' : 'disconnected';
     if (this.state.status !== status || this.state.owner !== owner) {
       this.state = { ...this.state, status, owner };

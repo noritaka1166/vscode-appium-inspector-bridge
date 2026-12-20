@@ -190,3 +190,57 @@ test('foreground status replaces a pending poll only for the current endpoint', 
   assert.equal(states.at(-1).status, 'connected');
   monitor.dispose();
 });
+
+test('loss of ownership clears managed and external labels even when already offline', () => {
+  const url = 'http://localhost:4723';
+  const states = [];
+  let managed = true;
+  const monitor = new ConnectionMonitor(
+    (s) => states.push(s),
+    () => managed,
+    async () => false,
+  );
+  monitor.watch(url);
+  monitor.record(url, false);
+  assert.equal(states.at(-1).owner, 'managed');
+  managed = false;
+  monitor.record(url, false);
+  assert.equal(states.at(-1).owner, 'unknown');
+  monitor.record(url, true);
+  assert.equal(states.at(-1).owner, 'external');
+  monitor.record(url, false);
+  assert.equal(states.at(-1).owner, 'unknown');
+  monitor.dispose();
+});
+
+test('stopping during a poll rejects stale success and rechecks the same endpoint', async () => {
+  const states = [],
+    pending = [];
+  let managed = true;
+  const monitor = new ConnectionMonitor(
+    (s) => states.push(s),
+    () => managed,
+    (url, signal) =>
+      new Promise((resolve) => pending.push({ url, signal, resolve })),
+  );
+  monitor.watch('http://localhost:4723/wd/hub');
+  managed = false;
+  monitor.refresh();
+  assert.equal(pending[0].signal.aborted, true);
+  assert.equal(states.at(-1).owner, 'unknown');
+  assert.equal(pending[1].url, pending[0].url);
+  pending[1].resolve(false);
+  await tick();
+  pending[0].resolve(true);
+  await tick();
+  assert.deepEqual(states.at(-1), {
+    url: 'http://127.0.0.1:4723/wd/hub',
+    status: 'disconnected',
+    owner: 'unknown',
+  });
+  monitor.refresh();
+  pending[2].resolve(true);
+  await tick();
+  assert.equal(states.at(-1).owner, 'external');
+  monitor.dispose();
+});

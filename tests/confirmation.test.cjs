@@ -40,6 +40,7 @@ function host(
     kill() {
       kills++;
       queueMicrotask(() => {
+        spawned = false;
         child.exitCode = 0;
         child.emit('close', 0);
       });
@@ -576,8 +577,14 @@ test('palette starts only the server, opens a chosen device, switches tabs and c
   await h.command('stopServer');
   assert.equal(h.kills(), 0);
   h.choose(async () => '停止する');
+  const connection = () =>
+    h.events.filter((event) => event.type === 'connection').at(-1);
+  assert.equal(connection().owner, 'managed');
   await h.command('stopServer');
   assert.equal(h.kills(), 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(connection().status, 'disconnected');
+  assert.equal(connection().owner, 'unknown');
 });
 
 test('port conflict recovery preserves the chosen device and base path and is single-use', async () => {
