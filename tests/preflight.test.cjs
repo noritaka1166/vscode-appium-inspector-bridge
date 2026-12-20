@@ -3,7 +3,14 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-function setup({ trusted = true, reachable = false, canStart = false } = {}) {
+function setup({
+  trusted = true,
+  reachable = false,
+  canStart = false,
+  remediation,
+  issue,
+  occupied = false,
+} = {}) {
   let provider,
     checks = 0,
     spawns = 0,
@@ -15,7 +22,12 @@ function setup({ trusted = true, reachable = false, canStart = false } = {}) {
   const report = {
     canStart,
     items: [
-      { name: 'Appium', status: canStart ? 'ok' : 'error', detail: 'test' },
+      {
+        name: 'Appium',
+        status: canStart ? 'ok' : 'error',
+        detail: 'test',
+        remediation,
+      },
     ],
   };
   const vscode = {
@@ -60,6 +72,11 @@ function setup({ trusted = true, reachable = false, canStart = false } = {}) {
     },
     require: (name) => {
       if (name === 'vscode') return vscode;
+      if (name === './recovery')
+        return {
+          ...require('../out/recovery'),
+          portInUse: async () => occupied,
+        };
       if (name === './devices')
         return {
           ...require('../out/devices'),
@@ -76,6 +93,7 @@ function setup({ trusted = true, reachable = false, canStart = false } = {}) {
                 },
               ],
               notes: [],
+              issue,
             };
           },
         };
@@ -203,4 +221,30 @@ test('showing logs does not leave the launcher loading', async () => {
     host.events.filter((event) => event.type === 'loading').length,
     loadingEvents,
   );
+});
+
+test('failed prerequisites point directly to the relevant installer', async () => {
+  for (const remediation of ['installAppium', 'installOfficial']) {
+    const h = setup({ remediation });
+    await h.view.receive({
+      type: 'startOfficial',
+      serverUrl: 'http://localhost:4723',
+    });
+    assert.equal(
+      h.events.find((e) => e.type === 'notice').actions[0].type,
+      remediation,
+    );
+    assert.equal(h.spawns(), 0);
+  }
+});
+
+test('manual diagnostics expose port and Android guidance without launching anything', async () => {
+  const h = setup({ issue: 'checkSdk', occupied: true });
+  await h.view.receive({ type: 'checkEnvironment' });
+  assert.ok(h.events.find((e) => e.type === 'portCheck').text.includes('4723'));
+  assert.equal(
+    h.events.find((e) => e.type === 'devices').action.type,
+    'checkSdk',
+  );
+  assert.equal(h.spawns(), 0);
 });

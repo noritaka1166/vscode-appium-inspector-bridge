@@ -192,6 +192,19 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     assert.equal(await auto.isChecked(), false);
     assert.equal(await session.count(), 0);
     console.log('PASS session listing and invalidation on URL change');
+    await input.press('Tab');
+    await frame.locator('#launch').click();
+    const changePort = frame.locator('#recovery button').first();
+    await changePort.waitFor({ timeout: 5000 });
+    assert.match(await changePort.innerText(), /別ポート|Another Port/);
+    await changePort.click();
+    await picker.waitFor({ state: 'visible', timeout: 5000 });
+    await picker.press('Escape');
+    await picker.waitFor({ state: 'hidden', timeout: 5000 });
+    assert.equal(await input.inputValue(), `${serverUrl}/other`);
+    console.log(
+      'PASS occupied port offers a new port and cancellation keeps the original URL',
+    );
     console.log('PASS sidebar rendering and connection message round trip');
   } finally {
     await browser.close();

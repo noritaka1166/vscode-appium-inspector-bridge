@@ -3,6 +3,8 @@ import type { ConnectionState } from './connection';
 import type { EnvironmentReport } from './environment';
 import { t } from './i18n';
 import { redactLogLine } from './log-redaction';
+import { type AndroidIssue, androidAction, StartupError } from './recovery';
+import { SessionDiscoveryError } from './sessions';
 import type { LauncherMessage } from './webview-protocol';
 
 export function showStatus(
@@ -65,7 +67,23 @@ export class LogHistory {
   }
 }
 
-export class SetupRequired extends Error {}
+export class SetupRequired extends Error {
+  constructor(
+    message: string,
+    readonly fix?: 'installAppium' | 'installOfficial',
+  ) {
+    super(message);
+  }
+}
+export class DeviceIssue extends Error {
+  constructor(readonly issue: AndroidIssue) {
+    super(
+      issue === 'authorizeDevice'
+        ? t('Android 端末が未承認です。', 'Android device is unauthorized.')
+        : t('adb が見つかりません。', 'adb was not found.'),
+    );
+  }
+}
 
 export function recoveryActions(
   type: LauncherMessage['type'],
@@ -85,7 +103,49 @@ export function recoveryActions(
       },
       logs,
     ];
-  if (cause instanceof SetupRequired) return [setup, logs];
+  if (cause instanceof StartupError)
+    return cause.reason === 'occupied'
+      ? [
+          {
+            type: 'choosePort',
+            label: t('別ポートを選択', 'Choose Another Port'),
+          },
+          logs,
+        ]
+      : [{ type: 'retryStartup', label: t('再試行', 'Retry') }, logs];
+  if (cause instanceof SessionDiscoveryError)
+    return [
+      {
+        type: 'discoverySettings',
+        label: t(
+          'セッション検出の設定を開く',
+          'Open Session Discovery Settings',
+        ),
+      },
+      logs,
+    ];
+  if (cause instanceof DeviceIssue)
+    return [
+      androidAction(cause.issue),
+      { type: 'listDevices', label: t('端末を更新', 'Refresh Devices') },
+    ];
+  if (cause instanceof SetupRequired) {
+    if (cause.fix)
+      return [
+        {
+          type: cause.fix,
+          label:
+            cause.fix === 'installAppium'
+              ? t('Appium 3 をインストール', 'Install Appium 3')
+              : t(
+                  'Inspector プラグインをインストール',
+                  'Install Inspector Plugin',
+                ),
+        },
+        logs,
+      ];
+    return [setup, logs];
+  }
   switch (type) {
     case 'openOfficial':
     case 'reconnect':
@@ -94,6 +154,7 @@ export function recoveryActions(
         { type: 'serverProfiles', label: t('接続先を変更', 'Switch Server') },
         logs,
       ];
+    case 'pollSessions':
     case 'listSessions':
     case 'attachSession':
       return [

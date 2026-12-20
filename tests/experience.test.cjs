@@ -162,3 +162,40 @@ test('device polling runs only while expanded, enabled and visible, and skips bu
   tools.ontoggle();
   assert.equal(tick, undefined);
 });
+
+test('port selection validates input and preserves localhost, IPv6 and explicit port 80', async () => {
+  const { choosePort } = require('../out/recovery');
+  for (const host of ['localhost', '[::1]']) {
+    const window = {
+      showInputBox: async ({ validateInput }) => {
+        for (const bad of ['0', '4723', '65536', '1e3', '-1', '80/path'])
+          assert.ok(validateInput(bad));
+        return '80';
+      },
+    };
+    assert.equal(
+      await choosePort(window, `http://${host}:4723/wd/hub/`),
+      `http://${host}:80/wd/hub`,
+    );
+  }
+});
+
+test('Android dialogs show relevant guidance and refresh only on confirmation', async () => {
+  const { androidHelp } = require('../out/recovery');
+  for (const [issue, pattern] of [
+    ['checkSdk', /platform-tools/],
+    ['authorizeDevice', /USB/],
+  ]) {
+    let approve = false;
+    const window = {
+      showInformationMessage: async (_, options, button) => {
+        assert.ok(options.modal);
+        assert.match(options.detail, pattern);
+        return approve ? button : undefined;
+      },
+    };
+    assert.equal(await androidHelp(window, issue), false);
+    approve = true;
+    assert.equal(await androidHelp(window, issue), true);
+  }
+});

@@ -67,6 +67,8 @@ export class LauncherController {
       case 'pollSessions':
       case 'listSessions':
         return `sessions:${message.serverUrl}`;
+      case 'choosePort':
+      case 'retryStartup':
       case 'startServer':
       case 'selectDevice':
       case 'openDevice':

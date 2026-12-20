@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { env, platform as nodePlatform } from 'node:process';
 import { t } from './i18n';
+import type { AndroidIssue } from './recovery';
 
 export interface Device {
   id: string;
@@ -13,6 +14,7 @@ export interface Device {
 export interface DeviceReport {
   devices: Device[];
   notes: string[];
+  issue?: AndroidIssue;
 }
 export type DeviceRunner = (command: string, args: string[]) => Promise<string>;
 
@@ -30,6 +32,10 @@ const runDeviceCommand: DeviceRunner = (command, args) =>
           }
           if ((error as { code?: string }).code === 'ENOENT' && fallback) {
             run(fallback);
+            return;
+          }
+          if (command === 'adb' && error.code === 'ENOENT') {
+            reject(error);
             return;
           }
           reject(
@@ -57,6 +63,7 @@ const runDeviceCommand: DeviceRunner = (command, args) =>
 export function parseAndroid(output: string): DeviceReport {
   const devices: Device[] = [],
     notes: string[] = [];
+  let unauthorized = false;
   if (!output.includes('List of devices attached'))
     throw new Error(
       t(
@@ -76,12 +83,13 @@ export function parseAndroid(output: string): DeviceReport {
         'USBアクセス権を確認してください。',
         'Check USB access permissions.',
       );
-      if (state === 'unauthorized')
+      if (state === 'unauthorized') {
+        unauthorized = true;
         guidance = t(
           '端末のUSBデバッグ許可を確認してください。',
           'Allow USB debugging on the device.',
         );
-      else if (state === 'offline')
+      } else if (state === 'offline')
         guidance = t(
           '端末の接続・起動状態を確認してください。',
           'Check the device connection and boot state.',
@@ -104,7 +112,11 @@ export function parseAndroid(output: string): DeviceReport {
         : t('端末・接続中', 'Device · connected'),
     });
   }
-  return { devices, notes };
+  return {
+    devices,
+    notes,
+    ...(unauthorized ? { issue: 'authorizeDevice' as const } : {}),
+  };
 }
 
 const simulatorFormatError = (): Error =>
@@ -196,6 +208,10 @@ export async function listDevices(
     } catch (error) {
       return {
         devices: [],
+        issue:
+          (error as NodeJS.ErrnoException)?.code === 'ENOENT'
+            ? 'checkSdk'
+            : undefined,
         notes: [
           t(
             `Android一覧を取得できません。Android SDK Platform-Toolsを導入し、PATHまたはANDROID_HOMEを確認してください。\n${String(error)}`,
@@ -240,6 +256,7 @@ export async function listDevices(
   };
   const reports = await Promise.all([android(), ios()]);
   return {
+    issue: reports[0].issue,
     devices: reports.flatMap((r) => r.devices),
     notes: reports.flatMap((r) => r.notes),
   };

@@ -7,6 +7,7 @@ import {
 } from './environment';
 import { t } from './i18n';
 import { forwardProcessLogs } from './log-redaction';
+import { StartupError } from './recovery';
 
 type Post = (
   message:
@@ -273,11 +274,6 @@ export class AppiumServerController {
       this.postState();
       await this.terminate(child);
     }
-    throw new Error(
-      t(
-        'Appium Server の起動がタイムアウトしました。出力パネルのログを確認してください。',
-        'Starting Appium Server timed out. Check Logs.',
-      ),
-    );
+    throw new StartupError('timeout', serverUrl);
   }
 }

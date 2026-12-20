@@ -92,6 +92,15 @@ Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** ch
 - Use **Select Device and Open**, **Switch Inspector Tab**, **Manage Server Profiles** or **Reconnect** to move between devices and servers.
 - Errors include recovery actions. **Export Redacted Logs** saves recent output from the current extension host. Review the file before sharing.
 
+### Recovering from errors
+
+**Environment Check** also checks the device list and selected server port.
+
+- Install missing Appium 3 or Inspector components directly from the results.
+- If the port is occupied, verify the URL and base path. **Choose Another Port** in the check results only updates the endpoint. After a failed launch, it retries with the selected device and original base path.
+- For unauthorized Android devices, use **USB Debugging Instructions**. If adb is missing, use **Check SDK Settings**. After following the guidance, choose **Refresh Devices**.
+- After a startup timeout, choose **Retry** or **Show Logs**. If session discovery is disabled, open its settings. Configure external servers where they were started.
+
 ## Devices and capabilities
 
 In trusted workspaces, the device list refreshes every five seconds while its section is visible. Uncheck the refresh option to pause. Disconnecting the selected device clears the selection and JSON preview.

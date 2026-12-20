@@ -10,6 +10,7 @@ function host(
     sessions: [{ id: 'phone' }],
   }),
 ) {
+  const occupied = new Set();
   const clipboard = [],
     commands = new Map();
   const launches = [],
@@ -140,7 +141,13 @@ function host(
       };
     },
     require: (name) => {
-      if (name === './sessions') return { listRunningSessions };
+      if (name === './recovery')
+        return {
+          ...require('../out/recovery'),
+          portInUse: async (url) => occupied.has(new URL(url).port),
+        };
+      if (name === './sessions')
+        return { ...require('../out/sessions'), listRunningSessions };
       if (name === 'vscode') return vscode;
       if (name === './devices')
         return {
@@ -201,6 +208,7 @@ function host(
   provider.resolveWebviewView({ webview: sidebar, onDidDispose() {} });
   return {
     events,
+    occupied,
     logs,
     launches,
     setDiscovery(value) {
@@ -352,6 +360,7 @@ test('session polling leaves the launcher interactive and stops on failure', asy
   });
   await h.send({ type: 'pollSessions', serverUrl: 'http://localhost:4723' });
   assert.ok(h.events.some((e) => e.type === 'sessionsFailed'));
+  assert.ok(h.events.some((e) => e.actions?.[0].type === 'listSessions'));
   assert.ok(!h.events.some((e) => e.type === 'loading' && e.active));
 });
 
@@ -442,6 +451,7 @@ test('managed discovery defaults off and pending changes never stop the server',
   assert.match(h.discoveryState().restart, /再起動/);
   await h.send({ type: 'listSessions', serverUrl: 'http://localhost:4723' });
   assert.ok(h.events.some((e) => e.type === 'sessionsFailed'));
+  assert.ok(h.events.some((e) => e.actions?.[0].type === 'discoverySettings'));
   assert.equal(h.kills(), 0);
   h.setDiscovery(false);
   assert.equal(h.discoveryState().restart, '');
@@ -547,4 +557,48 @@ test('palette starts only the server, opens a chosen device, switches tabs and c
   h.choose(async () => '停止する');
   await h.command('stopServer');
   assert.equal(h.kills(), 1);
+});
+
+test('port conflict recovery preserves the chosen device and base path and is single-use', async () => {
+  const h = host();
+  h.occupied.add('4723');
+  await h.send({ type: 'listDevices' });
+  await h.send({
+    type: 'openDevice',
+    serverUrl: 'http://localhost:4723/wd/hub',
+    deviceId: 'ios-1',
+  });
+  assert.equal(h.launches.length, 0);
+  assert.equal(h.events.find((e) => e.actions)?.actions[0].type, 'choosePort');
+  h.window.showInputBox = async () => undefined;
+  await h.send({ type: 'choosePort' });
+  assert.equal(h.launches.length, 0);
+  h.window.showInputBox = async () => '4725';
+  await h.send({ type: 'choosePort' });
+  assert.equal(h.launches.length, 1);
+  assert.ok(h.launches[0].includes('4725'));
+  assert.ok(h.launches[0].includes('/wd/hub'));
+  assert.match(h.panels()[0].title, /iPhone Test/);
+  await h.send({ type: 'choosePort' });
+  assert.equal(h.panels().length, 1);
+});
+
+test('timeout offers logs and retries only the failed start operation', async (t) => {
+  const { AppiumServerController } = require('../out/appium-server');
+  const { StartupError } = require('../out/recovery');
+  const h = host();
+  const start = t.mock.method(AppiumServerController.prototype, 'start');
+  start.mock.mockImplementationOnce(async (url) => {
+    throw new StartupError('timeout', url);
+  });
+  await h.start();
+  const actions = h.events.find((e) => e.actions).actions;
+  assert.deepEqual(
+    actions.map((item) => item.type),
+    ['retryStartup', 'showOutput'],
+  );
+  await h.send({ type: 'retryStartup' });
+  assert.equal(h.panels().length, 1);
+  await h.send({ type: 'retryStartup' });
+  assert.equal(h.panels().length, 1);
 });

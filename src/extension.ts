@@ -25,6 +25,7 @@ import {
   resolveWorkspaceAppiumExecutable,
 } from './environment';
 import {
+  DeviceIssue,
   LogHistory,
   recoveryActions,
   runSetup,
@@ -40,8 +41,19 @@ import { startInspectorProxy } from './inspector-proxy';
 import { LauncherController } from './launcher-controller';
 import { redactLogLine } from './log-redaction';
 import { inspectorUrl, launcherHtml, officialHtml } from './official';
+import {
+  androidAction,
+  androidHelp,
+  choosePort,
+  portInUse,
+  StartupError,
+} from './recovery';
 import { chooseServerProfile } from './server-profiles';
-import { listRunningSessions, type SessionReport } from './sessions';
+import {
+  listRunningSessions,
+  SessionDiscoveryError,
+  type SessionReport,
+} from './sessions';
 import { InspectorSettingsStore } from './settings';
 import { type LauncherMessage, parseLauncherMessage } from './webview-protocol';
 
@@ -66,6 +78,14 @@ let statusBar: vscode.StatusBarItem | undefined;
 let history: LogHistory;
 let currentUrl = officialServer;
 let pendingProfile: string | undefined;
+interface LaunchRequest {
+  serverUrl: string;
+  serverOnly: boolean;
+  deviceId?: string;
+}
+let failedLaunch:
+  | (LaunchRequest & { reason: StartupError['reason'] })
+  | undefined;
 let sidebar: vscode.WebviewView | undefined;
 
 async function resolveAppiumRuntime(): Promise<AppiumRuntime> {
@@ -456,6 +476,7 @@ async function openInspector(): Promise<void> {
 
 function handlePassiveMessage(message: LauncherMessage): boolean {
   if (message.type === 'watchServer') {
+    if (currentUrl !== message.serverUrl) failedLaunch = undefined;
     currentUrl = message.serverUrl;
     sessionRequest++;
     sessionReport = undefined;
@@ -487,7 +508,7 @@ function handlePassiveMessage(message: LauncherMessage): boolean {
   });
   if (environmentReport)
     post({ type: 'environment', report: environmentReport });
-  if (deviceReport) post({ type: 'devices', report: deviceReport });
+  if (deviceReport) publishDevices(deviceReport);
 
   post({ type: 'loading', active: launcherController.isBusy });
   return true;
@@ -504,6 +525,7 @@ function reportFailure(
     vscode.workspace.isTrusted,
     cause,
   );
+  const original = failedLaunch;
   post({ type: 'notice', level: 'error', text, actions });
   if (sidebar?.visible || !vscode.window.showErrorMessage) return;
   void Promise.resolve(
@@ -514,6 +536,7 @@ function reportFailure(
   ).then((label) => {
     const choice = actions.find((action) => action.label === label);
     if (!choice) return;
+    if (cause instanceof StartupError && original !== failedLaunch) return;
     const followup = parseLauncherMessage({
       type: choice.type,
       serverUrl: currentUrl,
@@ -530,16 +553,26 @@ async function dispatchMessage(
     case 'manageTrust':
       await vscode.commands.executeCommand('workbench.trust.manage');
       return;
-    case 'startServer':
-      await ensureServer(message.serverUrl);
-      connectionMonitor.watch(message.serverUrl);
-      void vscode.window.showInformationMessage(
-        t('Appium Server に接続しました。', 'Connected to Appium Server.'),
-      );
+    case 'checkSdk':
+    case 'authorizeDevice':
+      if (await androidHelp(vscode.window, message.type)) await loadDevices();
       return;
+    case 'changePort': {
+      const original = currentUrl;
+      const url = await choosePort(vscode.window, original, false);
+      if (url && original === currentUrl) selectServer(url);
+      return;
+    }
+    case 'choosePort':
+    case 'retryStartup':
+      return retryLaunch(message.type);
+    case 'startServer':
+      return launch({ serverUrl: message.serverUrl, serverOnly: true });
     case 'selectDevice': {
       await loadDevices();
       const devices = deviceReport?.devices ?? [];
+      if (!devices.length && deviceReport?.issue)
+        throw new DeviceIssue(deviceReport.issue);
       if (!devices.length)
         throw new Error(
           t(
@@ -598,14 +631,7 @@ async function dispatchMessage(
         storage,
         message.serverUrl,
       );
-      if (serverUrl) {
-        currentUrl = serverUrl;
-        officialServer = serverUrl;
-        if (!views.size) {
-          pendingProfile = serverUrl;
-          connectionMonitor.watch(serverUrl);
-        } else post({ type: 'profileSelected', serverUrl });
-      }
+      if (serverUrl) selectServer(serverUrl);
       return;
     }
     case 'pollSessions':
@@ -621,7 +647,9 @@ async function dispatchMessage(
     case 'reconnect':
       return reconnect(message.serverUrl);
     case 'checkEnvironment':
-      return inspectEnvironment().then(() => undefined);
+      await inspectEnvironment();
+      await Promise.all([loadDevices(), checkLocalPort(currentUrl)]);
+      return;
     case 'installOfficial':
       return installOfficial();
     case 'installAppium':
@@ -641,6 +669,31 @@ async function dispatchMessage(
   }
 }
 
+async function checkLocalPort(raw: string) {
+  let url: string;
+  try {
+    url = serverKey(raw);
+  } catch {
+    return;
+  }
+  const occupied =
+    !(await appiumServer.isReachable(url)) && (await portInUse(url));
+  if (raw === currentUrl)
+    post({
+      type: 'portCheck',
+      text: occupied ? new StartupError('occupied', raw).message : '',
+    });
+}
+
+function publishDevices(report: DeviceReport) {
+  post({
+    type: 'devices',
+    report,
+    action: report.issue ? androidAction(report.issue) : undefined,
+    warning: report.issue ? new DeviceIssue(report.issue).message : undefined,
+  });
+}
+
 async function loadDevices(background = false): Promise<void> {
   if (!vscode.workspace.isTrusted)
     throw new Error(
@@ -653,7 +706,7 @@ async function loadDevices(background = false): Promise<void> {
   if (background && JSON.stringify(report) === JSON.stringify(deviceReport))
     return;
   deviceReport = report;
-  post({ type: 'devices', report: deviceReport });
+  publishDevices(deviceReport);
 }
 
 async function loadSessions(
@@ -674,7 +727,7 @@ async function loadSessions(
       appiumServer.manages(serverKey(serverUrl)) &&
       !appiumServer.sessionDiscovery
     )
-      throw new Error(
+      throw new SessionDiscoveryError(
         discoveryEnabled()
           ? t(
               'セッション検出を適用するには、セッションを終了してServerを再起動してください。',
@@ -918,21 +971,74 @@ async function startOfficial(
   serverUrl: string,
   device?: Device,
 ): Promise<void> {
-  await ensureServer(serverUrl);
-  await openOfficial(serverUrl, { device });
+  return launch({ serverUrl, deviceId: device?.id, serverOnly: false });
+}
+
+function selectServer(serverUrl: string) {
+  failedLaunch = undefined;
+  currentUrl = serverUrl;
+  officialServer = serverUrl;
+  if (!views.size) {
+    pendingProfile = serverUrl;
+    connectionMonitor.watch(serverUrl);
+  } else post({ type: 'profileSelected', serverUrl });
+}
+
+async function retryLaunch(action: 'choosePort' | 'retryStartup') {
+  const previous = failedLaunch;
+  if (
+    !previous ||
+    previous.reason !== (action === 'choosePort' ? 'occupied' : 'timeout')
+  )
+    return;
+  const url =
+    action === 'choosePort'
+      ? await choosePort(vscode.window, previous.serverUrl)
+      : previous.serverUrl;
+  if (!url || previous !== failedLaunch) return;
+  if (url !== previous.serverUrl) selectServer(url);
+  await launch({ ...previous, serverUrl: url });
+}
+
+async function launch(request: LaunchRequest) {
+  failedLaunch = undefined;
+  const { serverUrl, deviceId, serverOnly } = request;
+  const device = deviceId ? selectedDevice(deviceId) : undefined;
+  try {
+    await ensureServer(serverUrl);
+  } catch (error) {
+    if (error instanceof StartupError)
+      failedLaunch = { ...request, reason: error.reason };
+    throw error;
+  }
+  if (!serverOnly) return openOfficial(serverUrl, { device });
+  connectionMonitor.watch(serverUrl);
+  void vscode.window.showInformationMessage(
+    t('Appium Server に接続しました。', 'Connected to Appium Server.'),
+  );
 }
 
 async function ensureServer(serverUrl: string) {
   connectionMonitor.watch(serverUrl);
   if (await appiumServer.isReachable(serverKey(serverUrl))) return;
+  if (vscode.workspace.isTrusted && (await portInUse(serverUrl)))
+    throw new StartupError('occupied', serverUrl);
   const report = await inspectEnvironment();
-  if (!report.canStart)
-    throw new SetupRequired(
-      t(
-        '起動前チェックで問題が見つかりました。環境チェック結果の対処方法を確認してください。',
-        'Preflight found an issue. Review the Environment Check results for next steps.',
-      ),
+  if (!report.canStart) {
+    const problem = report.items.find(
+      (item) => item.status === 'error' && item.remediation,
     );
+    const fix = problem?.remediation;
+    throw new SetupRequired(
+      problem
+        ? `${problem.name}: ${problem.detail}`
+        : t(
+            '起動前チェックで問題が見つかりました。環境チェック結果の対処方法を確認してください。',
+            'Preflight found an issue. Review the Environment Check results for next steps.',
+          ),
+      fix === 'installAppium' || fix === 'installOfficial' ? fix : undefined,
+    );
+  }
   post({
     type: 'loading',
     active: true,
@@ -943,6 +1049,8 @@ async function ensureServer(serverUrl: string) {
 
 function getLoadingLabel(message: LauncherMessage): string | undefined {
   switch (message.type) {
+    case 'choosePort':
+    case 'retryStartup':
     case 'setupWizard':
     case 'startServer':
       return t('Appium の準備中…', 'Preparing Appium…');

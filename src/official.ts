@@ -333,7 +333,7 @@ export function launcherHtml(
     ? {
         device:
           '必要に応じてAppium Serverを起動し、端末情報を入力した新しいタブを開きます。対象アプリに応じて appium:app、Androidの appium:appPackage / appium:appActivity、iOSの appium:bundleId を追加します。保存は公式UIのSave Asを使用してください。',
-        env: 'VS Code が使用するローカル Appium 環境の導入状況です。端末・SDK の動作や、起動済みサーバーの環境は検証しません。',
+        env: 'ローカルの Appium 環境を確認します。手動チェックでは端末一覧と接続先ポートも確認します。',
         setup:
           'Appium 3 と Inspector プラグインが必要です。下のボタンは現在の Appium 環境に公式プラグインをインストールします。',
         drivers: 'Android / iOS ドライバーは別途必要です。',
@@ -343,7 +343,7 @@ export function launcherHtml(
     : {
         device:
           'Open a prefilled tab and start Appium Server if needed. Add appium:app, Android appium:appPackage / appium:appActivity, or iOS appium:bundleId as needed. Use Save As in the official UI to save.',
-        env: 'This checks the local Appium environment used by VS Code. It does not validate devices, SDKs, or a running external server.',
+        env: 'Checks local Appium tools. Manual checks also inspect devices and the selected server port.',
         setup:
           'Appium 3 and the Inspector plugin are required. This installs the official plugin in the current Appium environment.',
         drivers: 'Install Android / iOS drivers separately.',
@@ -394,6 +394,7 @@ export function launcherHtml(
         <label class="auto-refresh"><input type="checkbox" id="auto-devices" checked>${ja ? '5秒ごとに端末を更新' : 'Refresh devices every 5 seconds'}</label>
         <button id="list-devices">${labels.refresh}</button>
         <p id="device-notes" role="status"></p>
+        <button id="device-help" hidden></button>
         <label>${labels.device}<select id="device-select" disabled><option value="">${labels.update}</option></select></label>
         <button id="open-device" disabled>${labels.openDevice}</button>
         <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
@@ -411,6 +412,14 @@ export function launcherHtml(
         <summary>${labels.environment}</summary>
         <p>${details.env}</p>
         <div id="environment-results" role="status" aria-live="polite"></div>
+        <section id="port-check" data-status="warning" hidden>
+          <p id="port-note"></p>
+          <button id="change-port">${ja ? '別ポートを選択' : 'Choose Another Port'}</button>
+        </section>
+        <section id="android-check" data-status="warning" hidden>
+          <p id="android-note"></p>
+          <button id="android-help"></button>
+        </section>
       </details>
       <details>
         <summary>${labels.setup}</summary>

@@ -28,6 +28,11 @@ export const launcherMessageTypes = [
   'exportLogs',
   'setupWizard',
   'manageTrust',
+  'authorizeDevice',
+  'checkSdk',
+  'retryStartup',
+  'choosePort',
+  'changePort',
   'showOutput',
   'discoverySettings',
   'storageSettings',
@@ -133,6 +138,11 @@ export function parseLauncherMessage(
     case 'exportLogs':
     case 'setupWizard':
     case 'manageTrust':
+    case 'authorizeDevice':
+    case 'checkSdk':
+    case 'retryStartup':
+    case 'choosePort':
+    case 'changePort':
     case 'showOutput':
       return { type: value.type };
     default:

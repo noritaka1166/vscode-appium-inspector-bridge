@@ -101,3 +101,19 @@ test('English device messages use English separators', () => {
     setLanguage('ja');
   }
 });
+
+test('Android recovery distinguishes unauthorized devices, missing adb and other command failures', async () => {
+  const auth = await listDevices(
+    async () =>
+      'List of devices attached\na unauthorized\nb device model:Pixel',
+    'linux',
+  );
+  assert.equal(auth.issue, 'authorizeDevice');
+  assert.equal(auth.devices.length, 1);
+  for (const code of ['ENOENT', 'EACCES']) {
+    const report = await listDevices(async () => {
+      throw Object.assign(new Error('adb'), { code });
+    }, 'linux');
+    assert.equal(report.issue, code === 'ENOENT' ? 'checkSdk' : undefined);
+  }
+});

@@ -35,9 +35,12 @@ $('discovery-settings').onclick = () => send('discoverySettings');
 $('storage-settings').onclick = () => send('storageSettings');
 $('clear-server').onclick = () => send('clearServerSettings');
 $('clear-all').onclick = () => send('clearAllSettings');
+$('change-port').onclick = () => send('changePort');
 $('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
   vscode.setState({ serverUrl: $('server-url').value });
+  $('port-check').hidden = true;
+  $('recovery').replaceChildren();
   send('watchServer');
 };
 function send(type, details = {}) {
@@ -114,6 +117,14 @@ function resetCopyFeedback() {
 function showDevices(data) {
   const select = $('device-select');
   const selected = select.value;
+  const help = $('device-help');
+  help.hidden = !data.action;
+  help.textContent = data.action?.label ?? '';
+  help.onclick = data.action ? () => send(data.action.type) : null;
+  $('android-check').hidden = !data.action;
+  $('android-note').textContent = data.warning ?? '';
+  $('android-help').textContent = help.textContent;
+  $('android-help').onclick = help.onclick;
   select.replaceChildren();
   const placeholder = document.createElement('option');
   placeholder.value = '';
@@ -272,7 +283,6 @@ function showNotice(data) {
     const button = document.createElement('button');
     button.textContent = label;
     button.onclick = () => {
-      recovery.replaceChildren();
       send(type);
     };
     recovery.append(button);
@@ -291,6 +301,10 @@ const messageHandlers = {
   },
   clipboardState: ({ enabled }) => {
     $('copy-caps').hidden = !enabled;
+  },
+  portCheck: ({ text }) => {
+    $('port-check').hidden = !text;
+    $('port-note').textContent = text;
   },
   devices: showDevices,
   profileSelected: ({ serverUrl }) => {
