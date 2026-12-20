@@ -6,6 +6,12 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { setTimeout: delay } = require('node:timers/promises');
 const { runTests } = require('@vscode/test-electron');
+const {
+  html,
+  verifyInspector,
+  verifyPresets,
+  verifyRemoteCancel,
+} = require('./inspector.cjs');
 const { chromium } = require('playwright-core');
 
 async function listen(server) {
@@ -62,6 +68,11 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     await frame.page().bringToFront();
     const input = frame.locator('#server-url');
     await frame.locator('#remote').waitFor({ timeout: 10000 });
+    const picker = frame
+      .page()
+      .locator('.quick-input-widget input:visible')
+      .first();
+    await verifyRemoteCancel(frame, picker);
     const tools = frame.locator('#diagnostic-tools summary');
     await tools.press('Enter');
     await frame.locator('#manage-drivers').waitFor({ timeout: 10000 });
@@ -195,10 +206,6 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       'PASS device refresh retains selection until the selected device disappears',
     );
     await frame.locator('#profiles').click();
-    const picker = frame
-      .page()
-      .locator('.quick-input-widget input:visible')
-      .first();
     await picker.fill('Test server', { timeout: 10000 });
     await picker.press('Enter');
     await picker.waitFor({ state: 'hidden', timeout: 10000 });
@@ -308,6 +315,9 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       'PASS cancellation releases the startup overlay during a slow status request',
     );
     console.log('PASS sidebar rendering and connection message round trip');
+
+    await verifyInspector({ frame, serverUrl, readyFile, signal, picker });
+    await verifyPresets(frame, picker);
   } finally {
     await browser.close();
   }
@@ -320,7 +330,20 @@ async function main() {
     ),
   );
   let requestCount = 0;
+  let inspectorEnabled = false;
   const server = http.createServer((request, response) => {
+    if (request.url === '/inspector') {
+      // The first attempt exercises recovery before the plugin becomes available.
+      if (!inspectorEnabled) {
+        inspectorEnabled = true;
+        response.writeHead(404).end();
+        return;
+      }
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(html);
+      return;
+    }
     if (request.url === '/slow/status') {
       // Leave the response pending until the client aborts its status check.
       return;
@@ -391,7 +414,10 @@ async function main() {
     const temporaryResult = `${resultFile}.tmp`;
     fs.writeFileSync(
       temporaryResult,
-      JSON.stringify({ success: !uiError, error: uiError?.message }),
+      JSON.stringify({
+        success: !uiError,
+        error: uiError?.stack ?? uiError?.message,
+      }),
     );
     fs.renameSync(temporaryResult, resultFile);
     await run;

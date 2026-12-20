@@ -40,7 +40,7 @@ npm run test:integration
 
 `check` runs Biome. Packaging runs `check:l10n` to validate translation keys and runtime message placeholders, then runs the unit tests, which compile the extension. It creates a local VSIX only if both checks succeed. The integration tests launch VS Code using an isolated temporary profile and workspace; they download stable VS Code on first use unless `VSCODE_EXECUTABLE_PATH` points to an existing executable. On headless Linux, run `xvfb-run -a npm run test:integration`.
 
-The integration tests open a local debugging port and a temporary HTTP server to verify the sidebar and its connection status updates. They do not require Appium or a device.
+The integration tests use Playwright and a loopback HTTP fixture in an isolated VS Code profile. They exercise sidebar controls, missing-plugin recovery, the Inspector relay, Attach, switching and closing split tabs, temporary storage, preset persistence and cancellation before SSH connects. The fixture supplies a minimal Inspector page. No device, installed Appium server or SSH credentials are required. Keep the test window in the foreground during session polling.
 
 Run `npm run test:coverage` to report coverage for the unit tests. This report does not include the VS Code integration tests and may not capture code executed inside test mocks or VM contexts.
 
@@ -103,7 +103,7 @@ npm run test:integration
 
 `check` は Biome を実行します。パッケージ作成時は `check:l10n` で翻訳キーと実行時メッセージの差し込み値を確認し、拡張機能をコンパイルして単体テストを実行します。両方が成功するとローカルに VSIX が生成されます。統合テストは一時的な専用プロファイルとワークスペースで VS Code を起動します。初回は安定版 VS Code をダウンロードしますが、`VSCODE_EXECUTABLE_PATH` に既存の実行ファイルを指定することもできます。画面のない Linux では `xvfb-run -a npm run test:integration` を実行してください。
 
-統合テストはローカルのデバッグポートと一時的な HTTP サーバーを使い、サイドバーと接続状態の表示更新を確認します。Appium や実機は不要です。
+統合テストでは、Playwright とループバック上の模擬 Inspector を使います。サイドバー操作、プラグイン未導入時の復旧案内、プロキシ経由の表示、Attach、分割タブの切り替えと終了、一時利用、プリセットの保存・読み込み、SSH 接続前のキャンセルを確認します。Appium、実機、SSH 認証情報は不要です。セッション自動更新のテスト中は、テスト用の VS Code ウィンドウを前面に保ってください。
 
 `npm run test:coverage` で単体テストのカバレッジを確認できます。VS Code 統合テストの実行結果は含まれず、モックや VM 内で実行されたコードは計測されない場合があります。
 

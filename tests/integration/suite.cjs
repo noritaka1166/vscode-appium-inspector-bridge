@@ -1,7 +1,32 @@
 const assert = require('node:assert/strict');
+const { existsSync } = require('node:fs');
 const fs = require('node:fs/promises');
+const { setTimeout: delay } = require('node:timers/promises');
 const vscode = require('vscode');
 const manifest = require('../../package.json');
+
+async function verifyAndCloseInspectorTabs() {
+  const tabs = vscode.window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .filter(
+      (tab) =>
+        tab.input instanceof vscode.TabInputWebview &&
+        tab.input.viewType.endsWith('appiumInspectorBridge.official'),
+    );
+  assert.equal(tabs.length, 2);
+  // Each split group has an active tab. Verify which group was actually revealed.
+  assert.notEqual(tabs[0].group.viewColumn, tabs[1].group.viewColumn);
+  const expected = tabs[0].group.viewColumn;
+  const until = Date.now() + 5000;
+  while (
+    vscode.window.tabGroups.activeTabGroup.viewColumn !== expected &&
+    Date.now() < until
+  )
+    await delay(50);
+  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn, expected);
+  assert.ok(tabs[0].isActive);
+  assert.ok(await vscode.window.tabGroups.close(tabs));
+}
 
 async function run() {
   const extension = vscode.extensions.getExtension(
@@ -38,8 +63,18 @@ async function run() {
     vscode.ConfigurationTarget.Global,
   );
   await fs.writeFile(process.env.AIB_TEST_READY, 'ready');
-  const deadline = Date.now() + 90000;
+  const closeMarker = `${process.env.AIB_TEST_READY}.close`;
+  const deadline = Date.now() + 150000;
   while (Date.now() < deadline) {
+    if (existsSync(closeMarker)) {
+      await fs.unlink(closeMarker);
+      await verifyAndCloseInspectorTabs();
+      await config.update(
+        'storage.temporaryMode',
+        false,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
     try {
       const result = JSON.parse(
         await fs.readFile(process.env.AIB_TEST_RESULT, 'utf8'),
@@ -48,7 +83,7 @@ async function run() {
       return;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await delay(100);
     }
   }
   assert.fail('Timed out waiting for sidebar UI verification');
