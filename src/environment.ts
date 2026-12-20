@@ -89,7 +89,7 @@ async function resolveTrustedCommand(
   platform = nodePlatform,
 ): Promise<string> {
   const candidates =
-    platform === 'win32'
+    platform === 'win32' && command !== 'ssh.exe'
       ? [`${command}.cmd`, `${command}.exe`, `${command}.bat`, command]
       : [command];
   const pathDelimiter = platform === 'win32' ? ';' : delimiter;
@@ -126,6 +126,10 @@ export async function resolveWorkspaceAppiumExecutable(
     if (executable) return executable;
   }
   return undefined;
+}
+
+export async function resolveSshExecutable() {
+  return resolveTrustedCommand(nodePlatform === 'win32' ? 'ssh.exe' : 'ssh');
 }
 
 export async function resolveAppiumExecutable(

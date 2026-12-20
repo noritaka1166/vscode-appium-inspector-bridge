@@ -157,6 +157,8 @@ export function createLauncherRouter({
         return environment.setup(() =>
           inspector.startOfficial(inspector.currentUrl),
         );
+      case 'openRemote':
+        return inspector.openRemote();
       case 'switchTab':
         return inspector.switchTab();
       case 'savePreset':

@@ -20,6 +20,7 @@
   "command.showDriverGuide.title": "Appium Inspector Bridge: Manage Appium Drivers",
   "command.exportDiagnostics.title": "Appium Inspector Bridge: Create Diagnostic Report",
   "command.exportLogs.title": "Appium Inspector Bridge: Export Redacted Logs",
+  "command.openRemote.title": "Appium Inspector Bridge: Open Remote Inspector via SSH",
   "command.serverProfiles.title": "Appium Inspector Bridge: Manage Server Profiles",
   "command.setupWizard.title": "Appium Inspector Bridge: Setup Wizard",
   "command.reconnect.title": "Appium Inspector Bridge: Reconnect"

@@ -20,6 +20,7 @@
   "command.showDriverGuide.title": "Appium Inspector Bridge: Appium ドライバーを管理",
   "command.exportDiagnostics.title": "Appium Inspector Bridge: 診断レポートを作成",
   "command.exportLogs.title": "Appium Inspector Bridge: マスキング済みログを保存",
+  "command.openRemote.title": "Appium Inspector Bridge: SSH でリモート Inspector を開く",
   "command.serverProfiles.title": "Appium Inspector Bridge: 接続先を管理",
   "command.setupWizard.title": "Appium Inspector Bridge: 初回セットアップ",
   "command.reconnect.title": "Appium Inspector Bridge: 再接続"

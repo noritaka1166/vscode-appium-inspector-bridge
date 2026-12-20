@@ -10,6 +10,7 @@ export async function startInspectorProxy(
   adapter: string,
   bootstrap?: (token: string) => string,
   unavailableMessage = 'Could not connect to Appium Server.',
+  viaSsh = false,
 ): Promise<{ url: URL; token: string; close(): void }> {
   validateLocalServerUrl(upstream);
   // Pin the socket destination before accepting requests. Do not resolve a request path as a URL.
@@ -51,6 +52,12 @@ export async function startInspectorProxy(
     if (target.pathname === '/inspector') target.searchParams.delete('state');
     const headers = { ...req.headers, host: upstreamHost };
     delete headers.origin;
+    if (viaSsh) {
+      // A loopback cookie can belong to a different service on this machine.
+      delete headers.cookie;
+      delete headers.authorization;
+      delete headers['proxy-authorization'];
+    }
     // The local Inspector URL can contain the selected device's capabilities.
     delete headers.referer;
     delete headers['accept-encoding'];
@@ -75,6 +82,12 @@ export async function startInspectorProxy(
         incoming.once('error', failRelay);
         const responseHeaders = { ...incoming.headers };
         delete responseHeaders['access-control-allow-origin'];
+        if (viaSsh) {
+          delete responseHeaders['set-cookie'];
+          delete responseHeaders['www-authenticate'];
+          delete responseHeaders['proxy-authenticate'];
+          delete responseHeaders.location;
+        }
         const html =
           target.pathname === '/inspector' && incoming.statusCode === 200;
         if (html) {

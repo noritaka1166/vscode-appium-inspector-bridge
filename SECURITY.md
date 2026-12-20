@@ -26,7 +26,7 @@ Reports will be acknowledged as soon as reasonably possible. After validation, a
 
 ## System and Scope
 
-Appium Inspector Bridge is a desktop VS Code extension that embeds the official Appium Inspector web UI and communicates only with local Appium servers. This policy covers the extension source, its loopback relay, Webview bridges, local device discovery, and Inspector settings stored by the extension.
+Appium Inspector Bridge is a desktop VS Code extension that embeds the official Appium Inspector web UI and uses loopback HTTP for local Appium servers and explicitly confirmed SSH tunnels. This policy covers the extension source, its loopback relay, Webview bridges, local device discovery, and Inspector settings stored by the extension.
 
 The following components are outside this repository's security boundary and should be reported to their respective maintainers:
 
@@ -50,6 +50,7 @@ Appium URLs, Inspector HTML, device metadata, local command output, and iframe c
 ## Security Invariants
 
 - The embedded Inspector and relay accept only local HTTP Appium endpoints; remote hosts, credentials in URLs, and unsafe URL schemes must be rejected.
+- Remote Inspector requires workspace trust, native confirmation, strict SSH host key verification and public key authentication. Only the SSH client connects to the remote host. Forwarding binds to IPv4 loopback and ends with the temporary tab. Other local processes can access the forwarded port during use.
 - The relay listens only on loopback and rejects cross-origin or unexpected-host requests.
 - Webview bridge messages must require the current, unguessable relay token and validate their message source.
 - Inspector settings are limited to approved localStorage keys, validated as JSON, size-bounded, and stored only in VS Code SecretStorage.
@@ -71,6 +72,6 @@ Severity depends on realistic exploitability, affected data or actions, and whet
 
 ## Known Limitations
 
-This extension is designed for local desktop VS Code use and does not support Remote SSH, browser VS Code, or automatic container forwarding. The connection monitor establishes server reachability only; it does not verify device or session health.
+This extension is designed for local desktop VS Code use and does not support the VS Code Remote - SSH extension, browser VS Code, or automatic container forwarding. The connection monitor establishes server reachability only; it does not verify device or session health.
 
 Capability sets and Inspector preferences can contain sensitive values. They are stored in VS Code SecretStorage, but users should remove unneeded saved sets and avoid placing secrets in public bug reports.

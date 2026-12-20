@@ -26,6 +26,7 @@ export function registerCommands(
     'showDriverGuide',
     'exportDiagnostics',
     'exportLogs',
+    'openRemote',
     'serverProfiles',
     'setupWizard',
     'reconnect',
@@ -70,7 +71,7 @@ export function registerCommands(
     vscode.commands.registerCommand('appiumInspectorBridge.paste', async () => {
       if (!clipboardEnabled()) return;
       const inspector = inspectorPanels.active();
-      if (inspector) {
+      if (inspector && !inspector.state.tunnel) {
         const text = await vscode.env.clipboard.readText();
         if (
           !clipboardEnabled() ||
@@ -87,7 +88,7 @@ export function registerCommands(
     vscode.commands.registerCommand('appiumInspectorBridge.copy', async () => {
       if (!clipboardEnabled()) return;
       const inspector = inspectorPanels.active();
-      if (inspector)
+      if (inspector && !inspector.state.tunnel)
         await inspector.panel.webview.postMessage({
           bridge: inspector.state.relay.token,
           type: 'copy',

@@ -30,11 +30,19 @@ An unofficial VS Code extension that embeds the official Appium Inspector web UI
 
 ### Required for every platform
 
-- Desktop VS Code. The extension connects only to local loopback servers (`localhost`, `127.0.0.1`, or `::1`); Remote SSH, browser VS Code, and automatic container forwarding are not supported.
+- Desktop VS Code. The Server URL field accepts loopback HTTP only. For a remote server, use the separate SSH command. VS Code Remote - SSH, browser VS Code and automatic container forwarding are unsupported.
 - A supported Node.js version and npm 10 or later. Appium 3 supports Node.js `^20.19.0`, `^22.12.0`, or `>=24.0.0`; an active LTS release is recommended. Start VS Code from an environment where both `node` and `npm` are available on `PATH`.
 - Appium 3, the official Inspector plugin, and an Appium driver for the platform you intend to inspect.
 
 The extension checks these Appium components and can install Appium 3 and the official Inspector plugin from **Initial Setup** after confirmation. It does not bundle them in the VSIX, so they remain compatible with your Node.js installation and can be updated independently.
+
+### Remote Inspector over SSH
+
+1. On a trusted remote host, run Appium with the Inspector plugin on `127.0.0.1` using the default base path `/`. Session selection also requires session discovery on that server.
+2. In a trusted local workspace, choose **Open Remote Inspector via SSH** from the sidebar or Command Palette. Enter a DNS name or IPv4 address, optionally prefixed with `user@`, and the remote Appium port (default 4723).
+3. Confirm **Open Inspector** or **Select Session**. Closing the temporary tab disconnects SSH. End any sessions you created before closing. The local server controls and selected URL remain unchanged.
+
+Requires OpenSSH on PATH, port 22, a verified host key in known_hosts, public-key authentication via a default key or agent, and local forwarding permission. SSH configuration files and interactive prompts are disabled. Only connect to trusted servers. Other local processes can use the forwarded port while connected. These tabs do not restore, persist Inspector settings or support the clipboard bridge.
 
 ### Workspace-local Appium
 
@@ -94,6 +102,10 @@ Open **Manage Appium Drivers** from the sidebar or Command Palette to install Ui
 - Use **Select Device and Open**, **Switch Inspector Tab**, **Manage Server Profiles** or **Reconnect** to move between devices and servers.
 - Errors include recovery actions. **Export Redacted Logs** saves recent output from the current extension host. Review the file before sharing.
 - **Create Diagnostic Report** in the sidebar or Command Palette saves a Markdown file for GitHub Issues in a trusted workspace. It checks the selected server, local Appium tools and connected devices. The report includes extension host OS and Node.js versions, VS Code and extension versions, device counts and the last 20 matching error categories. It omits raw logs, server URLs, device names, identifiers and custom driver names. Review before sharing. Nothing is posted automatically.
+
+### Sidebar navigation
+
+Open **Environment, Drivers & Diagnostics** to check the environment, manage drivers or export logs and reports. Use Tab to move between controls and Enter or Space to toggle sections. Press Escape while Cancel Startup is available to cancel. Session refreshes preserve focus on the same session or return it to Refresh Sessions if that session disappears.
 
 ### Background refresh
 

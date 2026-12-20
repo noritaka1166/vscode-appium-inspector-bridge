@@ -365,26 +365,23 @@ export function launcherHtml(
   <body>
     <main>
       <h1>Appium Inspector Bridge</h1>
-      <label>Appium Server URL<input id="server-url" value="http://127.0.0.1:4723" spellcheck="false"></label>
-      <button id="profiles">${labels.profiles}</button>
+      <label>Appium Server URL<input id="server-url" value="http://127.0.0.1:4723" spellcheck="false" aria-describedby="connection-state"></label>
+      <p id="connection-state" role="status" aria-atomic="true">${labels.connection}</p>
+      <div class="row">
+        <button id="profiles">${labels.profiles}</button>
+        <button id="reconnect">${labels.reconnect}</button>
+      </div>
       <button id="launch">${labels.launch}</button>
       <button id="open">${labels.open}</button>
+      <button id="remote">${ja ? 'SSH でリモート Inspector を開く' : 'Open Remote Inspector via SSH'}</button>
+      <button id="switch-tab">${ja ? 'タブを切り替え' : 'Switch Tab'}</button>
+      <p id="server-state" role="status">${labels.state}</p>
       <div class="row">
-        <button id="stop">${labels.stop}</button>
+        <button id="stop" disabled>${labels.stop}</button>
         <button id="logs">${labels.logs}</button>
       </div>
-      <p id="server-state">${labels.state}</p>
       <p id="discovery-state" role="status"></p>
       <p id="discovery-restart" role="status" hidden></p>
-      <p id="connection-state" role="status" aria-live="polite">${labels.connection}</p>
-      <button id="reconnect">${labels.reconnect}</button>
-      <div class="row">
-        <button id="switch-tab">${ja ? 'タブを切り替え' : 'Switch Tab'}</button>
-        <button id="export-logs">${ja ? 'ログを保存' : 'Export Logs'}</button>
-      </div>
-      <button id="export-diagnostics">${ja ? '診断レポートを作成' : 'Create Diagnostic Report'}</button>
-      <button id="manage-drivers">${ja ? 'Appium ドライバーを管理' : 'Manage Appium Drivers'}</button>
-      <button id="check-environment">${labels.check}</button>
       <details id="running-sessions">
         <summary>${labels.sessions}</summary>
         <p>${labels.sessionHelp}</p>
@@ -401,7 +398,7 @@ export function launcherHtml(
         <button id="list-devices">${labels.refresh}</button>
         <p id="device-notes" role="status"></p>
         <button id="device-help" hidden></button>
-        <label>${labels.device}<select id="device-select" disabled><option value="">${labels.update}</option></select></label>
+        <label>${labels.device}<select id="device-select" aria-describedby="device-notes" disabled><option value="">${labels.update}</option></select></label>
         <button id="detect-app" hidden>${ja ? '現在のアプリを取得' : 'Detect Current App'}</button>
         <button id="clear-app" hidden>${ja ? 'アプリ情報をクリア' : 'Clear App Details'}</button>
         <button id="open-device" disabled>${labels.openDevice}</button>
@@ -414,7 +411,7 @@ export function launcherHtml(
       <details id="capability-check">
         <summary>${ja ? 'Capabilities の検証・プリセット' : 'Validate Capabilities &amp; Presets'}</summary>
         <p>${ja ? 'JSON を 1 組入力してください。検証だけでは保存されません。' : 'Enter one JSON capability set. Validation alone does not save it.'}</p>
-        <label>Capabilities JSON<textarea id="validation-input" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
+        <label>Capabilities JSON<textarea id="validation-input" aria-describedby="validation-result" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
         <div class="row">
           <button id="validate-caps">${ja ? '検証する' : 'Validate'}</button>
           <button id="clear-validation">${ja ? 'クリア' : 'Clear'}</button>
@@ -424,6 +421,13 @@ export function launcherHtml(
           <button id="manage-presets">${ja ? 'プリセットを管理' : 'Manage Presets'}</button>
         </div>
         <p id="validation-result" class="validation" role="status"></p>
+      </details>
+      <details id="diagnostic-tools">
+        <summary>${ja ? '環境・ドライバー・診断' : 'Environment, Drivers &amp; Diagnostics'}</summary>
+        <button id="check-environment">${labels.check}</button>
+        <button id="manage-drivers">${text.showDriverGuide}</button>
+        <button id="export-diagnostics">${ja ? '診断レポートを作成' : 'Create Diagnostic Report'}</button>
+        <button id="export-logs">${ja ? 'ログを保存' : 'Export Logs'}</button>
       </details>
       <details id="storage">
         <summary>${labels.storage}</summary>
@@ -459,7 +463,7 @@ export function launcherHtml(
       <p id="notice" role="status"></p>
       <div id="recovery"></div>
     </main>
-    <div id="loading" hidden role="status"><div><span id="loading-label">${text.working}</span><button id="cancel-startup" hidden>${ja ? '起動をキャンセル' : 'Cancel Startup'}</button></div></div>
+    <div id="loading" hidden role="dialog" aria-modal="true" aria-labelledby="loading-label" tabindex="-1"><div><span id="loading-label" role="status">${text.working}</span><button id="cancel-startup" aria-keyshortcuts="Escape" hidden>${ja ? '起動をキャンセル' : 'Cancel Startup'}</button></div></div>
     <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>
     <script nonce="${nonce}" src="${script}"></script>
   </body>

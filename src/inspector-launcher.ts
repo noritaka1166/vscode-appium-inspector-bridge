@@ -16,6 +16,7 @@ import type {
 } from './inspector-panel-manager';
 import { inspectorUrl } from './official';
 import { choosePort, StartupError } from './recovery';
+import { openRemoteInspector } from './remote-inspector';
 
 export function createInspectorLauncher({
   vscode,
@@ -239,6 +240,13 @@ export function createInspectorLauncher({
         response.ok && (await response.text()).includes('Appium Inspector');
     } catch {
       if (lifetime.signal.aborted) return;
+      if (options.tunnel)
+        throw new Error(
+          t(
+            'リモートの Inspector に接続できません。SSH とプラグインの状態を確認してください。',
+            'Cannot reach remote Inspector. Check SSH and the remote plugin.',
+          ),
+        );
       throw new Error(
         t(
           'Appium に接続できません。「起動して公式 Inspector を開く」を押すか、Server URL を確認してください。',
@@ -247,6 +255,13 @@ export function createInspectorLauncher({
       );
     }
     if (lifetime.signal.aborted) return;
+    if (options.tunnel && !valid)
+      throw new Error(
+        t(
+          'リモートの Inspector プラグインを有効にしてください。',
+          'Enable the Inspector plugin on the remote Appium server.',
+        ),
+      );
     if (!valid) {
       throw new SetupRequired(
         t(
@@ -301,6 +316,8 @@ export function createInspectorLauncher({
     retryLaunch,
     launch,
     reconnect,
+    openRemote: () =>
+      openRemoteInspector(vscode, lifetime.signal, openOfficial),
     async restoreTab(
       serverUrl: string,
       restore: NonNullable<InspectorOptions['restore']>,

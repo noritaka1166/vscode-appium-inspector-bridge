@@ -170,6 +170,10 @@
         "title": "%command.exportLogs.title%"
       },
       {
+        "command": "appiumInspectorBridge.openRemote",
+        "title": "%command.openRemote.title%"
+      },
+      {
         "command": "appiumInspectorBridge.serverProfiles",
         "title": "%command.serverProfiles.title%"
       },
@@ -205,7 +209,7 @@
   },
   "scripts": {
     "test": "npm run compile && node --test tests/*.test.cjs",
-    "test:security": "npm run compile && node --test tests/tab-restoration.test.cjs tests/drivers.test.cjs tests/presets.test.cjs tests/diagnostics.test.cjs tests/capability-validation.test.cjs tests/android-app.test.cjs tests/experience.test.cjs tests/security.test.cjs tests/official.test.cjs tests/proxy.test.cjs tests/webview-protocol.test.cjs tests/clipboard.test.cjs tests/confirmation.test.cjs tests/log-redaction.test.cjs tests/environment.test.cjs tests/preflight.test.cjs tests/settings.test.cjs tests/persistence.test.cjs",
+    "test:security": "npm run compile && node --test tests/remote.test.cjs tests/tab-restoration.test.cjs tests/drivers.test.cjs tests/presets.test.cjs tests/diagnostics.test.cjs tests/capability-validation.test.cjs tests/android-app.test.cjs tests/experience.test.cjs tests/security.test.cjs tests/official.test.cjs tests/proxy.test.cjs tests/webview-protocol.test.cjs tests/clipboard.test.cjs tests/confirmation.test.cjs tests/log-redaction.test.cjs tests/environment.test.cjs tests/preflight.test.cjs tests/settings.test.cjs tests/persistence.test.cjs",
     "test:coverage": "npm run compile && node --enable-source-maps --test --experimental-test-coverage tests/*.test.cjs",
     "test:integration": "npm run compile && node tests/integration/run.cjs",
     "check:l10n": "node scripts/check-l10n.cjs",

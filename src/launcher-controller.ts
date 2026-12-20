@@ -91,6 +91,8 @@ export class LauncherController {
 
 export function getLoadingLabel(message: LauncherMessage): string | undefined {
   switch (message.type) {
+    case 'openRemote':
+      return t('SSH 接続を準備しています…', 'Connecting via SSH…');
     case 'exportDiagnostics':
       return t('診断レポートを作成しています…', 'Creating diagnostic report…');
     case 'choosePort':

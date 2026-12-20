@@ -26,12 +26,14 @@ export interface InspectorOptions {
   attachSessionId?: string;
   label?: string;
   device?: Device;
+  tunnel?: import('./ssh-tunnel').Tunnel;
   restore?: { panel: vscode.WebviewPanel; id: string; active: () => boolean };
 }
 
 interface InspectorPanelState {
   current: () => boolean;
   relay: InspectorRelay;
+  tunnel?: InspectorOptions['tunnel'];
   serverUrl: string;
 }
 
@@ -147,7 +149,7 @@ export class InspectorPanelManager implements vscode.Disposable {
   async open(
     upstream: URL,
     normalizedServerUrl: string,
-    { attachSessionId, device, label, restore }: InspectorOptions = {},
+    { attachSessionId, device, label, restore, tunnel }: InspectorOptions = {},
   ): Promise<void> {
     const language = this.dependencies.language.toLowerCase().startsWith('ja')
       ? 'ja'
@@ -172,7 +174,9 @@ export class InspectorPanelManager implements vscode.Disposable {
         'utf8',
       )
     ).replace('__BRIDGE_LANGUAGE__', JSON.stringify(language));
-    const policy = this.dependencies.storagePolicy();
+    const policy = tunnel
+      ? { temporary: true, capabilities: false }
+      : this.dependencies.storagePolicy();
     const loaded = await this.settings.open(normalizedServerUrl, policy);
     const restoreId =
       this.dependencies.restoreEnabled() && !policy.temporary
@@ -208,12 +212,15 @@ export class InspectorPanelManager implements vscode.Disposable {
           }).replaceAll('<', String.raw`\u003c`),
         ),
       'Could not connect to Appium Server.',
+      Boolean(tunnel),
     );
     if (
       this.disposed ||
+      tunnel?.signal.aborted ||
       (restore && (!restore.active() || !loaded.current()))
     ) {
       relay.close();
+      tunnel?.close();
       if (restore?.active()) restore.panel.dispose();
       return;
     }
@@ -246,10 +253,21 @@ export class InspectorPanelManager implements vscode.Disposable {
       if (restore) panel.title = `Appium Inspector Bridge · ${upstream.host}`;
       this.panels.set(panel, {
         current: loaded.current,
+        tunnel,
         relay,
         serverUrl: normalizedServerUrl,
       });
+      const disconnected = () => {
+        panel.dispose();
+        if (!this.disposed)
+          this.dependencies.onWebviewWarning(
+            t('SSH 接続が切断されました。', 'SSH connection lost.'),
+          );
+      };
+      tunnel?.signal.addEventListener('abort', disconnected, { once: true });
       panel.onDidDispose(() => {
+        tunnel?.signal.removeEventListener('abort', disconnected);
+        tunnel?.close();
         if (this.panels.delete(panel)) relay.close();
       });
       let pendingAttach = attachSessionId;
@@ -275,7 +293,7 @@ export class InspectorPanelManager implements vscode.Disposable {
           await this.dependencies.onAttachResult(message.text, sessionId);
           return;
         }
-        if (!panel.active) return;
+        if (tunnel || !panel.active) return;
         await this.handleClipboardMessage(message, panel, relay);
       });
       panel.webview.html = this.dependencies.createHtml(
@@ -294,7 +312,11 @@ export class InspectorPanelManager implements vscode.Disposable {
 
   dispose(): void {
     this.disposed = true;
-    for (const { relay } of this.panels.values()) relay.close();
+    for (const [panel, { relay, tunnel }] of this.panels) {
+      this.panels.delete(panel);
+      relay.close();
+      tunnel?.close();
+    }
     this.panels.clear();
   }
 

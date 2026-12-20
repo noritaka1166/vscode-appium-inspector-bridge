@@ -61,8 +61,14 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     const frame = await findSidebar(browser, deadline, signal);
     await frame.page().bringToFront();
     const input = frame.locator('#server-url');
+    await frame.locator('#remote').waitFor({ timeout: 10000 });
+    const tools = frame.locator('#diagnostic-tools summary');
+    await tools.press('Enter');
     await frame.locator('#manage-drivers').waitFor({ timeout: 10000 });
     await frame.locator('#export-diagnostics').waitFor({ timeout: 10000 });
+    await tools.press('Space');
+    assert.ok(await frame.locator('#export-diagnostics').isHidden());
+    console.log('PASS keyboard navigation of diagnostic tools');
     await frame.waitForFunction(
       () => document.querySelector('#copy-caps')?.hidden === true,
       null,
@@ -103,6 +109,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     await frame
       .locator('#validation-result[data-valid="true"]')
       .waitFor({ timeout: 5000 });
+    assert.equal(await capsInput.getAttribute('aria-invalid'), 'false');
     await frame.locator('#clear-validation').click();
     assert.equal(await capsInput.inputValue(), '');
     assert.equal(await frame.locator('#validation-result').textContent(), '');
@@ -126,6 +133,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       null,
       { timeout: 10000 },
     );
+    assert.equal(await input.getAttribute('aria-invalid'), 'true');
     await input.fill(serverUrl);
     await input.press('Tab');
     await frame.waitForFunction(
@@ -208,6 +216,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     await frame.locator('#list-sessions').click();
     const session = frame.locator('#session-list button');
     await session.waitFor({ state: 'visible', timeout: 10000 });
+    assert.match(await session.getAttribute('aria-label'), /phone-1/);
     const auto = frame.locator('#auto-sessions');
     assert.equal(await auto.isChecked(), false);
     await frame.page().bringToFront();
@@ -225,6 +234,38 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       .locator('#session-list strong')
       .filter({ hasText: 'phone-3' })
       .waitFor({ timeout: 16000 });
+    await session.focus();
+    const refreshed = await frame.evaluate(() => {
+      const update = (sessions) =>
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              type: 'sessions',
+              requestedUrl: document.querySelector('#server-url').value,
+              report: { sessions },
+            },
+          }),
+        );
+      const items = [{ id: 'x'.repeat(256) }, { id: 'phone-3' }];
+      update(items);
+      const selected = document.activeElement;
+      update(items);
+      const stable = selected === document.activeElement;
+      const fits =
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth;
+      update(items.slice(0, 1));
+      return {
+        stable,
+        fits,
+        selected: selected.getAttribute('aria-label'),
+        fallback: document.activeElement.id,
+      };
+    });
+    assert.ok(refreshed.stable && refreshed.fits);
+    assert.match(refreshed.selected, /phone-3/);
+    assert.equal(refreshed.fallback, 'list-sessions');
+    console.log('PASS focus retention and long session identifiers');
     await input.fill(`${serverUrl}/other`);
     assert.equal(await auto.isChecked(), false);
     assert.equal(await session.count(), 0);
@@ -244,14 +285,23 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     );
     await input.fill(`${serverUrl}/slow`);
     await input.press('Tab');
-    await frame.locator('#launch').click();
-    await frame.locator('#cancel-startup').click({ timeout: 5000 });
+    await frame.locator('#launch').press('Enter');
+    await frame.waitForFunction(
+      () => document.activeElement?.id === 'cancel-startup',
+      null,
+      { timeout: 5000 },
+    );
+    await frame.locator('#cancel-startup').press('Escape');
     await frame.locator('#loading').waitFor({ state: 'hidden', timeout: 5000 });
     assert.match(
       await frame.locator('#notice').innerText(),
       /起動をキャンセル|Startup cancelled/,
     );
     assert.ok(await frame.locator('#launch').isEnabled());
+    assert.equal(
+      await frame.evaluate(() => document.activeElement?.id),
+      'launch',
+    );
     await input.fill(serverUrl);
     await input.press('Tab');
     console.log(

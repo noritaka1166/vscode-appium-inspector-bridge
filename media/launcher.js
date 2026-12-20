@@ -25,7 +25,10 @@ const text = window.appiumInspectorBridgeText || {
 const previous = vscode.getState();
 if (previous?.serverUrl) $('server-url').value = previous.serverUrl;
 let sessionTimer;
+let sessionSnapshot;
+const sessionIds = new WeakMap();
 function resetSessions() {
+  sessionSnapshot = undefined;
   clearInterval(sessionTimer);
   $('auto-sessions').checked = false;
   $('session-list').replaceChildren();
@@ -36,6 +39,7 @@ $('storage-settings').onclick = () => send('storageSettings');
 $('clear-server').onclick = () => send('clearServerSettings');
 $('clear-all').onclick = () => send('clearAllSettings');
 $('change-port').onclick = () => send('changePort');
+$('remote').onclick = () => send('openRemote');
 $('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
   vscode.setState({ serverUrl: $('server-url').value });
@@ -199,6 +203,7 @@ function showValidation(element, result) {
 }
 $('validation-input').oninput = () => {
   revision++;
+  $('validation-input').removeAttribute('aria-invalid');
   delete $('validation-result').dataset.valid;
   $('validation-result').textContent = '';
 };
@@ -241,14 +246,20 @@ function showCopied() {
 function showSessions(data) {
   if (data.requestedUrl !== $('server-url').value) return;
   const list = $('session-list');
+  const snapshot = JSON.stringify([data.requestedUrl, data.report.sessions]);
+  if (snapshot === sessionSnapshot) return;
+  sessionSnapshot = snapshot;
+  const focusedId = sessionIds.get(document.activeElement);
+  let nextFocus;
   list.replaceChildren();
   if (!data.report.sessions.length) {
     const empty = document.createElement('p');
     empty.textContent = text.noSessions;
     list.append(empty);
+    if (focusedId) $('list-sessions').focus();
     return;
   }
-  for (const session of data.report.sessions) {
+  for (const [index, session] of data.report.sessions.entries()) {
     const card = document.createElement('section');
     const title = document.createElement('strong');
     title.textContent =
@@ -264,6 +275,12 @@ function showSessions(data) {
     const attach = document.createElement('button');
     attach.type = 'button';
     attach.textContent = text.attach;
+    attach.setAttribute(
+      'aria-label',
+      `${text.attach} · ${index + 1} · ${title.textContent}`,
+    );
+    sessionIds.set(attach, session.id);
+    if (session.id === focusedId) nextFocus = attach;
     attach.onclick = () =>
       send('attachSession', {
         serverUrl: data.requestedUrl,
@@ -274,6 +291,8 @@ function showSessions(data) {
     card.append(attach);
     list.append(card);
   }
+  if (focusedId)
+    (nextFocus ?? $('list-sessions')).focus({ preventScroll: true });
 }
 
 function showConnection(data) {
@@ -291,6 +310,10 @@ function showConnection(data) {
   $('connection-state').textContent =
     `${status[data.status]}（${owner[data.owner]}）\n${data.url}`;
   $('connection-state').dataset.status = data.status;
+  $('server-url').setAttribute(
+    'aria-invalid',
+    String(data.status === 'invalid'),
+  );
 }
 
 function showEnvironment(data) {
@@ -328,10 +351,34 @@ function showEnvironment(data) {
   $('environment').open = true;
 }
 
+let returnFocus;
+function focusLoading() {
+  const cancel = $('cancel-startup');
+  (cancel.hidden || cancel.disabled ? $('loading') : cancel).focus({
+    preventScroll: true,
+  });
+}
+$('loading').onkeydown = (event) => {
+  const cancel = $('cancel-startup');
+  if (event.key === 'Escape' && !cancel.hidden && !cancel.disabled) {
+    event.preventDefault();
+    cancel.click();
+  }
+};
 function showLoading(data) {
+  const main = document.querySelector('main');
+  const entering = data.active && $('loading').hidden;
+  if (entering && main.contains(document.activeElement))
+    returnFocus = document.activeElement;
   $('loading').hidden = !data.active;
   $('loading-label').textContent = data.label || text.working;
-  document.querySelector('main').inert = data.active;
+  main.inert = data.active;
+  if (entering) focusLoading();
+  if (!data.active && returnFocus) {
+    if (returnFocus.isConnected && !returnFocus.disabled)
+      returnFocus.focus({ preventScroll: true });
+    returnFocus = undefined;
+  }
 }
 
 function showServer(data) {
@@ -398,8 +445,9 @@ const messageHandlers = {
   },
   sessions: showSessions,
   capabilitiesValidated: (data) => {
-    if (data.revision === revision)
-      showValidation($('validation-result'), data);
+    if (data.revision !== revision) return;
+    $('validation-input').setAttribute('aria-invalid', String(!data.valid));
+    showValidation($('validation-result'), data);
   },
   capabilitiesTemplate: showCapabilities,
   capabilitiesCopied: showCopied,
@@ -408,6 +456,7 @@ const messageHandlers = {
   startupState: ({ active }) => {
     $('cancel-startup').hidden = !active;
     $('cancel-startup').disabled = false;
+    if (active && !$('loading').hidden) focusLoading();
   },
   loading: showLoading,
   server: showServer,

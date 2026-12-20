@@ -15,6 +15,7 @@ export const launcherMessageTypes = [
   'listDevices',
   'listSessions',
   'pollSessions',
+  'openRemote',
   'serverProfiles',
   'attachSession',
   'startOfficial',
@@ -165,6 +166,7 @@ export function parseLauncherMessage(
     case 'clearAllSettings':
     case 'discoverySettings':
     case 'pollDevices':
+    case 'openRemote':
     case 'switchTab':
     case 'exportDiagnostics':
     case 'exportLogs':
