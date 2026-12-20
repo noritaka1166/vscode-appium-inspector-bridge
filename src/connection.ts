@@ -1,4 +1,4 @@
-import { localGet, type LocalGet } from './local-http';
+import { type LocalGet, localGet } from './local-http';
 import { parseServerUrl } from './official';
 
 export function normalizeServerUrl(raw: string): string {

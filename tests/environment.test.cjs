@@ -25,8 +25,52 @@ function runner({
       ? version
       : JSON.stringify(args[0] === 'plugin' ? plugins : drivers);
 }
-test('Appium, Inspector and installed drivers are reported', async () => {
-  const report = await checkEnvironment(runner(), 'darwin');
+async function fixture(t, source = 'export class TestDriver {}') {
+  const installPath = await mkdtemp(join(__dirname, '.driver-'));
+  t.after(() => rm(installPath, { recursive: true, force: true }));
+  const mainClass = 'TestDriver';
+  const pkgName = 'test-driver';
+  await writeFile(
+    join(installPath, 'package.json'),
+    JSON.stringify({
+      name: pkgName,
+      main: 'driver.mjs',
+      appium: { mainClass },
+    }),
+  );
+  await writeFile(join(installPath, 'driver.mjs'), source);
+  return { installPath, pkgName, mainClass, installed: true, version: '6.0.0' };
+}
+
+test('a missing Appium dependency warns without blocking other drivers', async (t) => {
+  const drivers = {
+    uiautomator2: await fixture(t),
+    xcuitest: await fixture(
+      t,
+      "import 'appium/driver.js'; export class TestDriver {}",
+    ),
+    invalid: await fixture(t, 'export const TestDriver = 1'),
+    broken: await fixture(t, "throw new Error('secret-value')"),
+    incomplete: { installed: true, version: '1.0.0' },
+  };
+  const report = await checkEnvironment(runner({ drivers }));
+  assert.ok(report.canStart);
+  const item = report.items[2];
+  assert.equal(item.status, 'warning');
+  assert.equal(item.remediation, 'showDriverGuide');
+  assert.match(item.detail, /uiautomator2 .*読み込み成功/);
+  assert.match(item.detail, /xcuitest .*appium パッケージ/);
+  assert.match(item.detail, /invalid .*読み込み失敗/);
+  assert.match(item.detail, /broken .*読み込み失敗/);
+  assert.match(item.detail, /incomplete .*未確認/);
+  assert.doesNotMatch(JSON.stringify(report), /secret-value|\.driver-/);
+});
+
+test('Appium, Inspector and installed drivers are reported', async (t) => {
+  const report = await checkEnvironment(
+    runner({ drivers: { uiautomator2: await fixture(t) } }),
+    'darwin',
+  );
   assert.equal(report.canStart, true);
   assert.deepEqual(
     report.items.map((x) => x.status),
@@ -89,8 +133,11 @@ test('malformed JSON and execution failures remain unknown, not missing', async 
   }, 'darwin');
   assert.match(report.items[2].action, /APPIUM_HOME/);
 });
-test('Windows checks the Appium environment like other desktop platforms', async () => {
-  const report = await checkEnvironment(runner(), 'win32');
+test('Windows checks the Appium environment like other desktop platforms', async (t) => {
+  const report = await checkEnvironment(
+    runner({ drivers: { uiautomator2: await fixture(t) } }),
+    'win32',
+  );
   assert.equal(report.canStart, true);
   assert.deepEqual(
     report.items.map((item) => item.status),

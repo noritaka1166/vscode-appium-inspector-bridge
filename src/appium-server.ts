@@ -1,4 +1,3 @@
-import { localGet, type LocalGet } from './local-http';
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { probeServer, serverKey } from './connection';
@@ -8,6 +7,7 @@ import {
   resolveAppiumExecutable,
 } from './environment';
 import { t } from './i18n';
+import { type LocalGet, localGet } from './local-http';
 import { forwardProcessLogs } from './log-redaction';
 import { StartupError } from './recovery';
 

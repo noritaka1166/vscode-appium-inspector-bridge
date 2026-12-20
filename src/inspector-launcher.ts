@@ -1,4 +1,3 @@
-import type { LocalGet } from './local-http';
 import type * as VSCode from 'vscode';
 import type { AppiumServerController } from './appium-server';
 import {
@@ -15,6 +14,7 @@ import type {
   InspectorOptions,
   InspectorPanelManager,
 } from './inspector-panel-manager';
+import type { LocalGet } from './local-http';
 import { inspectorUrl } from './official';
 import { choosePort, StartupError } from './recovery';
 import { openRemoteInspector } from './remote-inspector';

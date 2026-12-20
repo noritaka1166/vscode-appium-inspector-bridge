@@ -286,6 +286,9 @@ export function createEnvironmentController({
         runtime ? () => Promise.resolve(runtime) : resolveAppiumRuntime,
         signal,
       ),
+      process.platform,
+      runtime,
+      signal,
     );
     signal?.throwIfAborted();
     if (checkRevision !== revision) return report;

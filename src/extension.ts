@@ -1,4 +1,3 @@
-import { localGet } from './local-http';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
@@ -17,6 +16,7 @@ import { createInspectorLauncher } from './inspector-launcher';
 import { InspectorPanelManager } from './inspector-panel-manager';
 import { startInspectorProxy } from './inspector-proxy';
 import { createLauncherRouter } from './launcher-router';
+import { localGet } from './local-http';
 import { officialHtml } from './official';
 import { portInUse } from './recovery';
 import { createSessionController } from './session-controller';

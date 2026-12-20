@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 import { realpath, stat } from 'node:fs/promises';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { platform as nodePlatform } from 'node:process';
+import { promisify } from 'node:util';
+import type { DriverMetadata, LoadResult } from './driver-probe';
 import { t } from './i18n';
 
 export interface CommandInvocation {
@@ -231,9 +233,84 @@ export function createAppiumRunner(
   };
 }
 
-function installed(
-  output: string,
-): Record<string, { version: string; installed: boolean }> {
+interface InstalledEntry extends DriverMetadata {
+  version: string;
+  installed: boolean;
+}
+
+async function driverReport(
+  name: string,
+  drivers: [string, InstalledEntry][],
+  runtime?: AppiumRuntime,
+  signal?: AbortSignal,
+): Promise<CheckItem> {
+  const labels: Record<LoadResult, string> = {
+    loaded: t('読み込み成功', 'Loaded'),
+    missingAppium: t(
+      '読み込み失敗（appium パッケージが見つかりません）',
+      'Load failed (appium package not found)',
+    ),
+    failed: t('読み込み失敗', 'Load failed'),
+    unknown: t('読み込み未確認', 'Load not verified'),
+  };
+  let results: unknown;
+  try {
+    const node = process.versions.electron
+      ? await resolveTrustedCommand(
+          nodePlatform === 'win32' ? 'node.exe' : 'node',
+        )
+      : process.execPath;
+    const metadata = drivers.map(([, { installPath, mainClass, pkgName }]) => ({
+      installPath,
+      mainClass,
+      pkgName,
+    }));
+    const { stdout } = await promisify(execFile)(
+      node,
+      [join(__dirname, 'driver-probe.js'), JSON.stringify(metadata)],
+      {
+        cwd: runtime?.cwd,
+        signal,
+        timeout: 8000,
+        killSignal: 'SIGKILL',
+        encoding: 'utf8',
+        maxBuffer: 1024 * 1024,
+      },
+    );
+    results = JSON.parse(stdout.trim().split('\n').at(-1) ?? '');
+  } catch {
+    signal?.throwIfAborted();
+    // Do not expose driver output, which can contain local paths or credentials.
+  }
+  const checks = drivers.map(([id, entry], index) => {
+    const result = Array.isArray(results) ? results[index] : undefined;
+    const state: LoadResult =
+      typeof result === 'string' && Object.hasOwn(labels, result)
+        ? (result as LoadResult)
+        : 'unknown';
+    return { id, version: entry.version, state };
+  });
+  const warning = checks.some((check) => check.state !== 'loaded');
+  return {
+    name,
+    status: warning ? 'warning' : 'ok',
+    drivers: checks.map(({ id, version }) => ({ id, version })),
+    detail: checks
+      .map(({ id, version, state }) => `${id} ${version} — ${labels[state]}`)
+      .join('\n'),
+    ...(warning
+      ? {
+          action: t(
+            '使用中の Node.js と APPIUM_HOME を確認し、該当ドライバーの依存関係を修復または再インストールしてから、Server を再起動してください。',
+            'Check the active Node.js and APPIUM_HOME. Repair the affected driver dependencies or reinstall the driver, then restart the server.',
+          ),
+          remediation: 'showDriverGuide' as const,
+        }
+      : {}),
+  };
+}
+
+function installed(output: string): Record<string, InstalledEntry> {
   const value: unknown = JSON.parse(output);
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error(
@@ -257,12 +334,14 @@ function installed(
       );
     }
   }
-  return value as Record<string, { version: string; installed: boolean }>;
+  return value as Record<string, InstalledEntry>;
 }
 
 export async function checkEnvironment(
   run: AppiumRunner = runAppium,
   _platform = nodePlatform,
+  runtime?: AppiumRuntime,
+  signal?: AbortSignal,
 ): Promise<EnvironmentReport> {
   let items: CheckItem[] = [];
   try {
@@ -357,17 +436,7 @@ export async function checkEnvironment(
           ([, entry]) => entry.installed,
         );
         return drivers.length
-          ? {
-              name,
-              status: 'ok',
-              drivers: drivers.map(([id, entry]) => ({
-                id,
-                version: entry.version,
-              })),
-              detail: drivers
-                .map(([id, entry]) => `${id} ${entry.version}`)
-                .join('\n'),
-            }
+          ? await driverReport(name, drivers, runtime, signal)
           : {
               name,
               status: 'warning',

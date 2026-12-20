@@ -115,6 +115,8 @@ When the VS Code window loses focus, connection checks slow to once per minute a
 
 Preflight reuses successful environment checks for 30 seconds for the same Appium executable and working directory. Manual **Environment Check** and post-installation checks always run fresh.
 
+Environment Check loads installed driver modules in a separate Node.js process and checks their exported classes without starting a session. A failed or unverified driver shows a warning. Other drivers remain usable.
+
 ### Cancel startup
 
 During preflight or while waiting for the server to respond, choose **Cancel Startup** in the sidebar or **Stop Server** in the Command Palette. If this launch created a process, the extension waits for it to exit. External servers remain running. Stopping an already running managed server still requires confirmation.
