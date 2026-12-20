@@ -57,28 +57,30 @@ test('official-only launcher and failed connection clears loading', async () => 
     ViewColumn: { One: 1 },
   };
   const exports = {};
+  const localGet = async (url, options) => {
+    calls.push({ url, ...options });
+    return {
+      ok: !fail,
+      status: fail ? 500 : 200,
+      text: async () => 'Appium Inspector',
+    };
+  };
   vm.runInNewContext(fs.readFileSync('out/extension.js', 'utf8'), {
     exports,
     require: (name) =>
-      name === 'vscode'
-        ? vscode
-        : name.startsWith('./')
-          ? require(`../out/${name.slice(2)}`)
-          : require(name),
+      name === './local-http'
+        ? { localGet }
+        : name === 'vscode'
+          ? vscode
+          : name.startsWith('./')
+            ? require(`../out/${name.slice(2)}`)
+            : require(name),
     crypto,
     Buffer,
     URL,
     AbortSignal,
     setTimeout,
     clearTimeout,
-    fetch: async (url, options) => {
-      calls.push({ url, ...options });
-      return {
-        ok: !fail,
-        status: fail ? 500 : 200,
-        text: async () => 'Appium Inspector',
-      };
-    },
   });
   vscode.window.showQuickPick = async (items) => items[0];
   exports.activate({

@@ -1,3 +1,4 @@
+import { localGet, type LocalGet } from './local-http';
 import { parseServerUrl } from './official';
 
 export function normalizeServerUrl(raw: string): string {
@@ -21,22 +22,38 @@ export interface ConnectionState {
 
 export async function probeServer(
   url: string,
-  request: typeof fetch = fetch,
+  request: LocalGet = localGet,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  try {
+  if (signal?.aborted) return false;
+  const deadline = new AbortController();
+  const active = signal
+    ? AbortSignal.any([signal, deadline.signal])
+    : deadline.signal;
+  const timer = setTimeout(() => deadline.abort(), 2000);
+  const check = async () => {
     const response = await request(`${url}/status`, {
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(2000)])
-        : AbortSignal.timeout(2000),
+      signal: active,
       redirect: 'error',
     });
-    if (!response.ok) return false;
+    if (!response.ok || active.aborted) return false;
     const body = (await response.json()) as { value?: { ready?: unknown } };
     // ready=false still means that the server is reachable (not session-ready).
     return typeof body?.value?.ready === 'boolean';
+  };
+  // Bound both headers and body even when the transport ignores cancellation.
+  let abort!: () => void;
+  const cancelled = new Promise<false>((resolve) => {
+    abort = () => resolve(false);
+    active.addEventListener('abort', abort, { once: true });
+  });
+  try {
+    return await Promise.race([check(), cancelled]);
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
+    active.removeEventListener('abort', abort);
   }
 }
 
@@ -53,7 +70,7 @@ export class ConnectionMonitor {
     private readonly probe: (
       url: string,
       signal?: AbortSignal,
-    ) => Promise<boolean> = (url, signal) => probeServer(url, fetch, signal),
+    ) => Promise<boolean> = (url, signal) => probeServer(url, localGet, signal),
     private readonly interval?: number,
   ) {}
 

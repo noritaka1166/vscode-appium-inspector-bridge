@@ -59,19 +59,20 @@ function setup({
     Uri: { joinPath: (...parts) => parts.join('/') },
   };
   const exports = {};
+  const localGet = async (url) => {
+    requests.push(String(url));
+    return {
+      ok: String(url).endsWith('/status') && reachable,
+      json: async () => ({ value: { ready: true } }),
+      text: async () => '',
+    };
+  };
   vm.runInNewContext(fs.readFileSync('out/extension.js', 'utf8'), {
     exports,
     URL,
     AbortSignal,
-    fetch: async (url) => {
-      requests.push(String(url));
-      return {
-        ok: String(url).endsWith('/status') && reachable,
-        json: async () => ({ value: { ready: true } }),
-        text: async () => '',
-      };
-    },
     require: (name) => {
+      if (name === './local-http') return { localGet };
       if (name === 'vscode') return vscode;
       if (name === './recovery')
         return {

@@ -1,3 +1,4 @@
+import { localGet } from './local-http';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
@@ -112,7 +113,7 @@ export function activate(context: vscode.ExtensionContext): void {
         { modal: true, detail },
         accept,
       )) === accept,
-    fetch,
+    localGet,
   );
   const connectionMonitor = new ConnectionMonitor(
     (state) => {
@@ -120,7 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
       post({ type: 'connection', ...state });
     },
     (url) => appiumServer.manages(url),
-    (url, signal) => probeServer(url, fetch, signal),
+    (url, signal) => probeServer(url, localGet, signal),
   );
   const restoreEnabled = () =>
     Boolean(
@@ -178,7 +179,7 @@ export function activate(context: vscode.ExtensionContext): void {
     confirmDiscovery,
     selectedDevice: devices.selectedDevice,
     portInUse,
-    fetch,
+    fetch: localGet,
     hasView,
   });
   if (vscode.window.registerWebviewPanelSerializer)

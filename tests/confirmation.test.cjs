@@ -127,22 +127,24 @@ function host(
     },
   };
   const exports = {};
+  const localGet = async (url, options) => {
+    if (String(url).endsWith('/status')) signals.push(options.signal);
+    requests.push(String(url));
+    return {
+      ok: String(url).endsWith('/status') ? spawned : true,
+      json: async () => ({ value: { ready: true } }),
+      text: async () => 'Appium Inspector',
+    };
+  };
   vm.runInNewContext(fs.readFileSync('out/extension.js', 'utf8'), {
     exports,
     URL,
     AbortSignal,
+    fetch: localGet,
     setTimeout,
     clearTimeout,
-    fetch: async (url, options) => {
-      if (String(url).endsWith('/status')) signals.push(options.signal);
-      requests.push(String(url));
-      return {
-        ok: String(url).endsWith('/status') ? spawned : true,
-        json: async () => ({ value: { ready: true } }),
-        text: async () => 'Appium Inspector',
-      };
-    },
     require: (name) => {
+      if (name === './local-http') return { localGet };
       if (name === './recovery')
         return {
           ...require('../out/recovery'),

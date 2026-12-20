@@ -55,12 +55,16 @@ test('extension persists hidden-panel settings in secrets and reloads after acti
       },
     };
     const exports = {};
+    const localGet = async () => ({
+      ok: true,
+      text: async () => 'Appium Inspector',
+    });
     vm.runInNewContext(fs.readFileSync('out/extension.js', 'utf8'), {
       exports,
       URL,
       AbortSignal,
-      fetch: async () => ({ ok: true, text: async () => 'Appium Inspector' }),
       require: (name) => {
+        if (name === './local-http') return { localGet };
         if (name === 'vscode') return vscode;
         if (name === 'node:fs/promises')
           return {

@@ -1,3 +1,4 @@
+import { localGet, type LocalGet } from './local-http';
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { probeServer, serverKey } from './connection';
@@ -37,7 +38,7 @@ export class AppiumServerController {
     private readonly runtime: RuntimeResolver = resolveAppiumExecutable,
     private readonly spawnProcess: typeof spawn = spawn,
     private readonly confirmStop: ConfirmStop = async () => false,
-    private readonly request: typeof fetch = fetch,
+    private readonly request: LocalGet = localGet,
   ) {}
 
   get isRunning(): boolean {

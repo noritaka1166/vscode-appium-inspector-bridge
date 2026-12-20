@@ -244,3 +244,54 @@ test('stopping during a poll rejects stale success and rechecks the same endpoin
   assert.equal(states.at(-1).owner, 'external');
   monitor.dispose();
 });
+
+for (const phase of ['headers', 'body']) {
+  test(
+    'status deadline releases a stalled ' +
+      phase +
+      ' even if cancellation is ignored',
+    async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const pending = Promise.withResolvers();
+      let signal;
+      const result = probeServer(
+        'http://127.0.0.1:4723',
+        async (_, options) => {
+          signal = options.signal;
+          return phase === 'headers'
+            ? pending.promise
+            : { ok: true, json: () => pending.promise };
+        },
+      );
+      await tick();
+      t.mock.timers.tick(2000);
+      assert.equal(await result, false);
+      assert.ok(signal.aborted);
+      pending.resolve({ value: { ready: true } });
+    },
+  );
+}
+
+test('local probes read Appium JSON and close an incomplete body on cancellation', async (t) => {
+  const { createServer } = require('node:http');
+  const started = Promise.withResolvers();
+  const closed = Promise.withResolvers();
+  const server = createServer((req, res) => {
+    if (req.url === '/status') return res.end('{"value":{"ready":true}}');
+    res.once('close', closed.resolve);
+    res.write('{"value":');
+    started.resolve();
+  });
+  await new Promise((resolve, reject) =>
+    server.once('error', reject).listen(0, '127.0.0.1', resolve),
+  );
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port;
+  assert.equal(await probeServer(url), true);
+  const controller = new AbortController();
+  const result = probeServer(url + '/slow', undefined, controller.signal);
+  await started.promise;
+  controller.abort();
+  assert.equal(await result, false);
+  await closed.promise;
+});

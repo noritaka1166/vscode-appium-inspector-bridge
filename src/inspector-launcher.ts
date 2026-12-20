@@ -1,3 +1,4 @@
+import type { LocalGet } from './local-http';
 import type * as VSCode from 'vscode';
 import type { AppiumServerController } from './appium-server';
 import {
@@ -45,7 +46,7 @@ export function createInspectorLauncher({
   confirmDiscovery: () => Promise<boolean>;
   selectedDevice: (id: string) => Device;
   portInUse: (url: string, signal?: AbortSignal) => Promise<boolean>;
-  fetch: typeof globalThis.fetch;
+  fetch: LocalGet;
   hasView: () => boolean;
 }) {
   // Only explicit selection changes the endpoint. Async operations keep their own URL.
