@@ -7,7 +7,7 @@ import { runLoggedCommand } from './command-runner';
 import { createConfiguration } from './configuration';
 import { ConnectionMonitor, probeServer } from './connection';
 import { createDeviceController } from './device-controller';
-import { listDevices } from './devices';
+import { detectForegroundApp, listDevices } from './devices';
 import * as tools from './environment';
 import { createEnvironmentController } from './environment-controller';
 import { LogHistory, showStatus } from './experience';
@@ -91,6 +91,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode,
     post,
     listDevices,
+    detectForegroundApp,
     clipboardEnabled,
   });
   const appiumServer: AppiumServerController = new AppiumServerController(

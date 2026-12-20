@@ -198,6 +198,8 @@ export function createLauncherRouter({
           message.serverUrl,
           devices.selectedDevice(message.deviceId),
         );
+      case 'detectApp':
+        return devices.detectApp(message.deviceId);
       case 'deviceCapabilities':
       case 'copyCapabilities':
         return devices.copyCapabilities(message);

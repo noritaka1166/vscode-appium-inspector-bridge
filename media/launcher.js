@@ -116,8 +116,15 @@ function syncPolling() {
 }
 $('auto-sessions').onchange = watchSessions;
 $('running-sessions').ontoggle = watchSessions;
+$('detect-app').onclick = () =>
+  send('detectApp', { deviceId: $('device-select').value });
+$('clear-app').onclick = () =>
+  send('deviceCapabilities', { deviceId: $('device-select').value });
 $('device-select').onchange = () => {
+  $('detect-app').hidden =
+    $('device-select').selectedOptions[0]?.dataset.platform !== 'Android';
   resetCopyFeedback();
+  $('clear-app').hidden = true;
   $('device-caps').value = '';
   $('copy-caps').disabled = true;
   $('open-device').disabled = true;
@@ -157,6 +164,7 @@ function showDevices(data) {
   for (const device of data.report.devices) {
     const option = document.createElement('option');
     option.value = device.id;
+    option.dataset.platform = device.platform;
     option.textContent = `${device.platform} · ${device.name} · ${device.state} · ${device.udid}`;
     select.append(option);
   }
@@ -167,8 +175,12 @@ function showDevices(data) {
     data.report.devices.some((device) => device.id === selected)
   ) {
     select.value = selected;
+    $('detect-app').hidden =
+      select.selectedOptions[0]?.dataset.platform !== 'Android';
     return;
   }
+  $('detect-app').hidden = true;
+  $('clear-app').hidden = true;
   $('device-caps').value = '';
   $('copy-caps').disabled = true;
   $('open-device').disabled = true;
@@ -178,6 +190,7 @@ function showCapabilities(data) {
   if (data.deviceId !== $('device-select').value) return;
   $('open-device').disabled = false;
   resetCopyFeedback();
+  $('clear-app').hidden = !data.hasApp;
   $('device-caps').value = data.text;
   $('copy-caps').disabled = false;
 }

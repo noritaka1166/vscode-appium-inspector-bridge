@@ -1,4 +1,5 @@
 import type * as VSCode from 'vscode';
+import type { AndroidApp } from './android-app';
 import { capabilitiesFor, type Device, type DeviceReport } from './devices';
 import { DeviceIssue } from './experience';
 import { t } from './i18n';
@@ -10,13 +11,16 @@ export function createDeviceController({
   post,
   clipboardEnabled,
   listDevices,
+  detectForegroundApp,
 }: {
   vscode: Pick<typeof VSCode, 'workspace' | 'window' | 'env'>;
   post: (message: unknown) => void;
   clipboardEnabled: () => boolean;
   listDevices: () => Promise<DeviceReport>;
+  detectForegroundApp: (device: Device) => Promise<AndroidApp>;
 }) {
   let deviceReport: DeviceReport | undefined;
+  let detected: { deviceId: string; app?: AndroidApp } | undefined;
   let scanning: Promise<void> | undefined;
 
   function publishDevices(report: DeviceReport) {
@@ -48,6 +52,11 @@ export function createDeviceController({
     const report = await listDevices();
     if (background && JSON.stringify(report) === JSON.stringify(deviceReport))
       return;
+    if (
+      detected &&
+      !report.devices.some((device) => device.id === detected?.deviceId)
+    )
+      detected = undefined;
     deviceReport = report;
     publishDevices(deviceReport);
   }
@@ -61,7 +70,36 @@ export function createDeviceController({
           'Refresh the device list and select a device.',
         ),
       );
-    return device;
+    return detected?.deviceId === deviceId && detected.app
+      ? { ...device, foregroundApp: detected.app }
+      : device;
+  }
+
+  function preview(device: Device) {
+    const text = capabilitiesFor(device);
+    post({
+      type: 'capabilitiesTemplate',
+      text,
+      deviceId: device.id,
+      hasApp: Boolean(device.foregroundApp),
+    });
+    return text;
+  }
+
+  async function detectApp(deviceId: string) {
+    const device = selectedDevice(deviceId);
+    if (device.platform !== 'Android')
+      throw new Error(
+        t('Android 端末を選択してください。', 'Select an Android device.'),
+      );
+    const request = { deviceId };
+    detected = request;
+    if (device.foregroundApp) preview(selectedDevice(deviceId));
+    const app = await detectForegroundApp(device);
+    if (detected !== request) return;
+    const current = selectedDevice(deviceId);
+    detected = { deviceId, app };
+    preview({ ...current, foregroundApp: app });
   }
 
   async function copyCapabilities(
@@ -70,9 +108,8 @@ export function createDeviceController({
       { type: 'deviceCapabilities' | 'copyCapabilities' }
     >,
   ): Promise<void> {
-    const device = selectedDevice(message.deviceId);
-    const text = capabilitiesFor(device);
-    post({ type: 'capabilitiesTemplate', text, deviceId: device.id });
+    if (message.type === 'deviceCapabilities') detected = undefined;
+    const text = preview(selectedDevice(message.deviceId));
     if (message.type === 'copyCapabilities' && clipboardEnabled()) {
       await vscode.env.clipboard.writeText(text);
       post({ type: 'capabilitiesCopied' });
@@ -117,11 +154,13 @@ export function createDeviceController({
   }
 
   function replay() {
+    detected = undefined;
     if (deviceReport) publishDevices(deviceReport);
   }
 
   return {
     loadDevices,
+    detectApp,
     selectedDevice,
     copyCapabilities,
     selectDevice,

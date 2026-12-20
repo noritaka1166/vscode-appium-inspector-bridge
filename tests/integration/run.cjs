@@ -141,18 +141,22 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
         );
       update(['A']);
       select.value = 'A';
+      const detect = document.querySelector('#detect-app');
       caps.value = 'sample';
       update(['A', 'B']);
+      const androidVisible = !detect.hidden;
       const retained = [select.value, caps.value];
       update(['B']);
       return [
+        androidVisible,
+        detect.hidden,
         ...retained,
         select.value,
         caps.value,
         document.querySelector('#open-device').disabled,
       ];
     });
-    assert.deepEqual(selection, ['A', 'sample', '', '', true]);
+    assert.deepEqual(selection, [true, true, 'A', 'sample', '', '', true]);
     console.log(
       'PASS device refresh retains selection until the selected device disappears',
     );

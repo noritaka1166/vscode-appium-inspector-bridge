@@ -11,6 +11,7 @@ function host(
   }),
 ) {
   const occupied = new Set();
+  const bootstraps = [];
   const clipboard = [],
     commands = new Map();
   const launches = [],
@@ -152,6 +153,10 @@ function host(
       if (name === './devices')
         return {
           ...require('../out/devices'),
+          detectForegroundApp: async (device) => {
+            assert.equal(device.udid, 'serial-A');
+            return { appPackage: 'org.sample', appActivity: 'org.sample.Main' };
+          },
           listDevices: async () => ({
             devices: [
               {
@@ -159,6 +164,12 @@ function host(
                 name: 'iPhone Test',
                 platform: 'iOS',
                 udid: 'udid-1',
+              },
+              {
+                id: 'android-1',
+                platform: 'Android',
+                name: 'Pixel',
+                udid: 'serial-A',
               },
             ],
             notes: [],
@@ -179,16 +190,20 @@ function host(
             return child;
           },
         };
-      if (name === 'node:fs/promises') return { readFile: async () => '' };
+      if (name === 'node:fs/promises')
+        return { readFile: async () => '__INSPECTOR_STORAGE__' };
       if (name === './inspector-proxy')
         return {
-          startInspectorProxy: async () => ({
-            url: new URL('http://127.0.0.1:5000/inspector'),
-            token: 'token',
-            close() {
-              closed.push(true);
-            },
-          }),
+          startInspectorProxy: async (_, __, bootstrap) => {
+            bootstraps.push(bootstrap);
+            return {
+              url: new URL('http://127.0.0.1:5000/inspector'),
+              token: 'token',
+              close() {
+                closed.push(true);
+              },
+            };
+          },
         };
       return name.startsWith('./')
         ? require(`../out/${name.slice(2)}`)
@@ -245,6 +260,7 @@ function host(
     open: (serverUrl = 'http://127.0.0.1:4723') =>
       sidebar.receive({ type: 'openOfficial', serverUrl }),
     panels: () => panels,
+    config: () => JSON.parse(bootstraps.at(-1)('token')),
     signals,
     closed,
     window: vscode.window,
@@ -682,4 +698,35 @@ test('stop command cancels startup while the owned process is waiting for status
   assert.equal(h.kills(), 1);
   assert.equal(h.panels().length, 0);
   assert.ok(!h.events.some((m) => m.level === 'error'));
+});
+
+test('Android foreground app is previewed, copied on request and prefilled in the Inspector tab', async () => {
+  const h = host();
+  const deviceId = 'android-1';
+  await h.send({ type: 'listDevices' });
+  await h.send({
+    type: 'detectApp',
+    deviceId,
+    udid: 'forged',
+    appPackage: 'forged',
+  });
+  const template = h.events
+    .filter((m) => m.type === 'capabilitiesTemplate')
+    .at(-1);
+  const caps = JSON.parse(template.text);
+  assert.equal(caps['appium:appPackage'], 'org.sample');
+  assert.equal(caps['appium:appActivity'], 'org.sample.Main');
+  assert.deepEqual(h.clipboard, []);
+  assert.equal(h.launches.length, 0);
+  await h.send({ type: 'copyCapabilities', deviceId });
+  assert.equal(h.clipboard[0], template.text);
+  await h.send({
+    type: 'openDevice',
+    deviceId,
+    serverUrl: 'http://localhost:4723',
+  });
+  assert.deepEqual(h.config().device.caps, caps);
+  await h.send({ type: 'deviceCapabilities', deviceId });
+  assert.equal(h.events.at(-1).hasApp, false);
+  assert.equal(h.config().device.caps['appium:appPackage'], 'org.sample');
 });

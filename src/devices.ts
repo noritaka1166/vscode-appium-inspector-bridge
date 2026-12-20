@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { env, platform as nodePlatform } from 'node:process';
+import { type AndroidApp, readForegroundApp } from './android-app';
 import { t } from './i18n';
 import type { AndroidIssue } from './recovery';
 
@@ -10,6 +11,7 @@ export interface Device {
   udid: string;
   name: string;
   state: string;
+  foregroundApp?: AndroidApp;
 }
 export interface DeviceReport {
   devices: Device[];
@@ -262,6 +264,10 @@ export async function listDevices(
   };
 }
 
+export function detectForegroundApp(device: Device) {
+  return readForegroundApp(device, runDeviceCommand);
+}
+
 export function deviceCapabilities(device: Device) {
   return {
     platformName: device.platform,
@@ -269,6 +275,12 @@ export function deviceCapabilities(device: Device) {
       device.platform === 'Android' ? 'UiAutomator2' : 'XCUITest',
     'appium:udid': device.udid,
     'appium:deviceName': device.name,
+    ...(device.platform === 'Android' && device.foregroundApp
+      ? {
+          'appium:appPackage': device.foregroundApp.appPackage,
+          'appium:appActivity': device.foregroundApp.appActivity,
+        }
+      : {}),
   };
 }
 

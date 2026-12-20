@@ -119,6 +119,10 @@ VS Code ウィンドウがフォーカスを失うと、接続確認は60秒間�
 
 **Devices & Capabilities / 端末・Capabilities** で端末一覧を更新し、端末を選ぶと `platformName`、`appium:automationName`、`appium:udid`、`appium:deviceName` を含むJSONを生成できます。
 
+Android 端末またはエミュレーターで対象アプリを前面に表示し、サイドバーでその端末を選んで **現在のアプリを取得** を押します。選択した端末にだけ adb で問い合わせ、`appium:appPackage` と `appium:appActivity` を JSON に追加します。取得だけでは Server やセッションは起動しません。
+
+アプリや画面を切り替えたら、もう一度取得してください。**アプリ情報をクリア** で端末情報だけに戻せます。現在の Activity が直接起動できない場合は、Inspector でアプリの起動用 Activity に変更してください。
+
 **選択した端末で Inspector を開く** を押すと、必要に応じてAppium Serverを起動し、端末情報と接続先を入力した新しいタブを開きます。端末選択やAttachで開いたタブには、取得できたOSと端末名が表示されます。自動入力に対応しないプラグインでは **JSONをコピー** を使えます。公式Inspectorで対象アプリに応じて次を追加し、セッションを開始してください。
 
 - Android: `appium:app`、`appium:appPackage`、`appium:appActivity`

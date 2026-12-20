@@ -119,6 +119,10 @@ In trusted workspaces, the device list refreshes every five seconds while its se
 
 Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists ready Android devices and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
 
+On an Android device or emulator, bring the target app to the foreground. Select that device in the sidebar and choose **Detect Current App**. The extension queries only the selected device through adb and adds `appium:appPackage` and `appium:appActivity` to the JSON preview. Detection does not start a server or session.
+
+Detect again after switching apps or screens. Use **Clear App Details** to return to device-only capabilities. If the foreground activity cannot be launched directly, edit the activity in Inspector to use the app’s launcher activity.
+
 Choose **Open Inspector for Selected Device** to start Appium Server if needed and open a new tab with the endpoint and capabilities filled in. Device and Attach tabs show the platform and device name when available. Use **Copy JSON** if your plugin does not support prefilling. Review the capabilities and add any target application details before starting the session in Inspector.
 
 - Android: `appium:app`, `appium:appPackage`, and `appium:appActivity`

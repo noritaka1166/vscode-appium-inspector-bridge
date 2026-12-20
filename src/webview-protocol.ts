@@ -5,6 +5,7 @@
  * than relying on TypeScript casts at the VS Code extension boundary.
  */
 export const launcherMessageTypes = [
+  'detectApp',
   'deviceCapabilities',
   'copyCapabilities',
   'openDevice',
@@ -62,13 +63,18 @@ type AttachMessageType = Extract<LauncherMessageType, 'attachSession'>;
 export type LauncherMessage =
   | { type: 'startServer' | 'selectDevice'; serverUrl: string }
   | { type: 'openDevice'; deviceId: string; serverUrl: string }
+  | { type: 'detectApp'; deviceId: string }
   | { type: DeviceMessageType; deviceId: string }
   | { type: AttachMessageType; serverUrl: string; sessionId: string }
   | { type: ServerMessageType; serverUrl: string }
   | {
       type: Exclude<
         LauncherMessageType,
-        DeviceMessageType | ServerMessageType | AttachMessageType | 'openDevice'
+        | 'detectApp'
+        | DeviceMessageType
+        | ServerMessageType
+        | AttachMessageType
+        | 'openDevice'
       >;
     };
 
@@ -98,6 +104,7 @@ export function parseLauncherMessage(
         ? { type: value.type, deviceId, serverUrl }
         : undefined;
     }
+    case 'detectApp':
     case 'deviceCapabilities':
     case 'copyCapabilities': {
       const deviceId = nonEmptyString(value, 'deviceId');

@@ -332,7 +332,7 @@ export function launcherHtml(
   const details = ja
     ? {
         device:
-          '必要に応じてAppium Serverを起動し、端末情報を入力した新しいタブを開きます。対象アプリに応じて appium:app、Androidの appium:appPackage / appium:appActivity、iOSの appium:bundleId を追加します。保存は公式UIのSave Asを使用してください。',
+          'Android では対象アプリを開いて「現在のアプリを取得」を押すと、パッケージ名と Activity を入力できます。新しいタブで内容を確認し、必要に応じて appium:app や iOS の appium:bundleId を追加してください。保存には Save As を使います。',
         env: 'ローカルの Appium 環境を確認します。手動チェックでは端末一覧と接続先ポートも確認します。',
         setup:
           'Appium 3 と Inspector プラグインが必要です。下のボタンは現在の Appium 環境に公式プラグインをインストールします。',
@@ -342,7 +342,7 @@ export function launcherHtml(
       }
     : {
         device:
-          'Open a prefilled tab and start Appium Server if needed. Add appium:app, Android appium:appPackage / appium:appActivity, or iOS appium:bundleId as needed. Use Save As in the official UI to save.',
+          'On Android, open your app and select Detect Current App to fill in the package and activity. Review the new tab and add appium:app or iOS appium:bundleId as needed. Use Save As to save.',
         env: 'Checks local Appium tools. Manual checks also inspect devices and the selected server port.',
         setup:
           'Appium 3 and the Inspector plugin are required. This installs the official plugin in the current Appium environment.',
@@ -396,6 +396,8 @@ export function launcherHtml(
         <p id="device-notes" role="status"></p>
         <button id="device-help" hidden></button>
         <label>${labels.device}<select id="device-select" disabled><option value="">${labels.update}</option></select></label>
+        <button id="detect-app" hidden>${ja ? '現在のアプリを取得' : 'Detect Current App'}</button>
+        <button id="clear-app" hidden>${ja ? 'アプリ情報をクリア' : 'Clear App Details'}</button>
         <button id="open-device" disabled>${labels.openDevice}</button>
         <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
         <button id="copy-caps" disabled>${labels.copyJson}</button>

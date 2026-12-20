@@ -179,6 +179,7 @@ export function recoveryActions(
     case 'selectDevice':
     case 'listDevices':
     case 'openDevice':
+    case 'detectApp':
     case 'deviceCapabilities':
       return [
         { type: 'listDevices', label: t('端末を更新', 'Refresh Devices') },

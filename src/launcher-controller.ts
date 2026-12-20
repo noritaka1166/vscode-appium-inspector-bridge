@@ -91,6 +91,8 @@ export function getLoadingLabel(message: LauncherMessage): string | undefined {
     case 'setupWizard':
     case 'startServer':
       return t('Appium の準備中…', 'Preparing Appium…');
+    case 'detectApp':
+      return t('現在のアプリを取得しています…', 'Detecting the current app…');
     case 'selectDevice':
     case 'listDevices':
       return t(
