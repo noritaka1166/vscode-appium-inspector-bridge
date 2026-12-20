@@ -133,9 +133,17 @@ Androidは `adb devices -l`、iOSシミュレーターはmacOSの `xcrun simctl`
 
 ## Capabilities の検証
 
-サイドバーの **Capabilities を検証** に JSON を 1 組入力するか、エディターで JSON を選択して **Appium Inspector Bridge: Capabilities を検証** を実行します。選択範囲がない場合はファイル全体が対象です。検証用の入力は拡張機能に保存されず、Inspector や Appium Server にも送信されません。
+サイドバーの **Capabilities の検証・プリセット** に JSON を 1 組入力するか、エディターで JSON を選択して **Appium Inspector Bridge: Capabilities を検証** を実行します。選択範囲がない場合はファイル全体が対象です。検証だけでは入力は保存されず、Inspector や Appium Server にも送信されません。
 
 端末から生成した JSON は自動で検証します。必須項目の `platformName` と `appium:automationName`、接頭辞、主要な項目の型や組み合わせを確認します。`appium:options` 内では `automationName` のように接頭辞を省略します。リクエスト全体やドライバー固有のすべての制約は検証対象外です。
+
+### プリセットの管理
+
+1. **プリセットとして保存** で検証済みの JSON に名前を付けます。端末から生成した JSON も **端末の JSON をプリセットに保存** から保存できます。
+2. **プリセットを管理** から、現在の接続先のプリセットを選びます。検証欄に読み込んで編集し、同名で保存すると上書き確認が表示されます。別名での保存、名前変更、削除もできます。
+3. Inspector で使うには、管理メニューの **JSON をコピー** から公式 Inspector の JSON 編集欄に貼り付けます。クリップボード連携が無効な場合、この操作は表示されません。
+
+信頼済みのワークスペースで、接続先 URL ごとに VS Code の SecretStorage に保存します。一時利用中や Capabilities の永続化が無効なときは、既存のプリセットを残したまま読み書きを停止します。Inspector の保存データを削除すると対象のプリセットも削除されます。
 
 ## Inspectorの保存データ
 

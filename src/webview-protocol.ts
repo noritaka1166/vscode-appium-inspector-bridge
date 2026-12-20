@@ -5,6 +5,8 @@
  * than relying on TypeScript casts at the VS Code extension boundary.
  */
 export const launcherMessageTypes = [
+  'savePreset',
+  'managePresets',
   'validateCapabilities',
   'detectApp',
   'deviceCapabilities',
@@ -47,6 +49,7 @@ export const launcherMessageTypes = [
 type LauncherMessageType = (typeof launcherMessageTypes)[number];
 type ServerMessageType = Extract<
   LauncherMessageType,
+  | 'managePresets'
   | 'startOfficial'
   | 'openOfficial'
   | 'watchServer'
@@ -65,6 +68,7 @@ type AttachMessageType = Extract<LauncherMessageType, 'attachSession'>;
 export type LauncherMessage =
   | { type: 'startServer' | 'selectDevice'; serverUrl: string }
   | { type: 'openDevice'; deviceId: string; serverUrl: string }
+  | { type: 'savePreset'; serverUrl: string; text: string }
   | { type: 'validateCapabilities'; text: string; revision: number }
   | { type: 'detectApp'; deviceId: string }
   | { type: DeviceMessageType; deviceId: string }
@@ -73,6 +77,7 @@ export type LauncherMessage =
   | {
       type: Exclude<
         LauncherMessageType,
+        | 'savePreset'
         | 'validateCapabilities'
         | 'detectApp'
         | DeviceMessageType
@@ -101,6 +106,12 @@ export function parseLauncherMessage(
 ): LauncherMessage | undefined {
   if (!isRecord(value) || typeof value.type !== 'string') return undefined;
   switch (value.type) {
+    case 'savePreset': {
+      const serverUrl = nonEmptyString(value, 'serverUrl');
+      return serverUrl && typeof value.text === 'string'
+        ? { type: value.type, serverUrl, text: value.text }
+        : undefined;
+    }
     case 'validateCapabilities':
       return typeof value.text === 'string' &&
         typeof value.revision === 'number' &&
@@ -125,6 +136,7 @@ export function parseLauncherMessage(
       return typeof value.serverUrl === 'string'
         ? { type: value.type, serverUrl: value.serverUrl }
         : undefined;
+    case 'managePresets':
     case 'clearServerSettings':
     case 'pollSessions':
     case 'listSessions':

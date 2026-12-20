@@ -133,9 +133,17 @@ Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK
 
 ## Validate capabilities
 
-Enter one JSON capability set under **Validate Capabilities** in the sidebar, or select JSON in the editor and run **Appium Inspector Bridge: Validate Capabilities**. With no selection the command checks the entire file. The extension does not save validation input or send it to Inspector or Appium Server.
+Enter one JSON capability set under **Validate Capabilities & Presets** in the sidebar, or select JSON in the editor and run **Appium Inspector Bridge: Validate Capabilities**. With no selection the command checks the entire file. Validation alone does not save input or send it to Inspector or Appium Server.
 
 Device templates are checked automatically. Checks cover the required `platformName` and `appium:automationName`, prefixes, common value types and conflicting settings. Inside `appium:options`, omit the prefix as in `automationName`. Full request wrappers and exhaustive driver-specific validation are outside the scope of these checks.
+
+### Manage presets
+
+1. Choose **Save as Preset** to name a validated JSON capability set, or **Save Device JSON as Preset** to save a generated template.
+2. Use **Manage Presets** to select a preset for the current server. Load it into the validation field, edit it and save under the same name to confirm replacement or use another name for a copy. You can also rename or delete a preset.
+3. Choose **Copy JSON** and paste into the official Inspector JSON editor. This action is hidden when clipboard integration is disabled.
+
+Presets use VS Code SecretStorage per server URL in trusted workspaces. Temporary mode and disabled capability persistence suspend reads and writes without removing existing presets. Clearing saved Inspector data also removes presets for the selected server or all servers.
 
 ## Saved Inspector data
 

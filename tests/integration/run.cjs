@@ -85,6 +85,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     console.log('PASS temporary mode and storage controls');
     const check = frame.locator('#capability-check summary');
     await check.click();
+    assert.ok(await frame.locator('#preset-tools').isHidden());
     const capsInput = frame.locator('#validation-input');
     await capsInput.fill(
       '{"platformName":"Android","automationName":"UiAutomator2"}',

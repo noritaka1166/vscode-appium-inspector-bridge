@@ -37,7 +37,11 @@ export function createStorageController({
         'Capabilitiesを除くInspector設定を保存します。',
         'Inspector settings are saved except for capabilities.',
       );
-    post({ type: 'storageState', text });
+    post({
+      type: 'storageState',
+      text,
+      presetsEnabled: !temporary && capabilities,
+    });
   }
 
   async function clearInspectorSettings(rawUrl?: string): Promise<void> {
@@ -64,8 +68,8 @@ export function createStorageController({
       {
         modal: true,
         detail: t(
-          'Capabilities、ジェスチャー、接続設定、表示設定を削除します。元に戻せません。接続先プロファイルと実行中のセッションは残ります。対象のタブでは保存を停止します。',
-          'Deletes capability sets, gestures, connection settings and preferences permanently. Profiles and active sessions remain. Affected open tabs will stop saving.',
+          'Capabilities、プリセット、ジェスチャー、接続設定、表示設定を削除します。元に戻せません。接続先プロファイルと実行中のセッションは残ります。対象のタブでは保存を停止します。',
+          'Deletes capability sets, presets, gestures, connection settings and preferences permanently. Profiles and active sessions remain. Affected open tabs will stop saving.',
         ),
       },
       confirm,

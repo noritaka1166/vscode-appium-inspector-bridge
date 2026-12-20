@@ -187,6 +187,7 @@ export function activate(context: vscode.ExtensionContext): void {
     hasPanels: () => inspectorPanels.hasPanels,
   });
   const router = createLauncherRouter({
+    settings,
     extensionVersion: context.extension?.packageJSON.version,
     vscode,
     post,

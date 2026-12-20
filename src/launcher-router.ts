@@ -9,13 +9,16 @@ import { type LogHistory, recoveryActions, showStatus } from './experience';
 import type { createInspectorLauncher } from './inspector-launcher';
 import { getLoadingLabel, LauncherController } from './launcher-controller';
 import { redactLogLine } from './log-redaction';
+import { managePresets } from './presets';
 import { StartupError } from './recovery';
 import { chooseServerProfile } from './server-profiles';
 import type { createSessionController } from './session-controller';
+import type { InspectorSettingsStore } from './settings';
 import type { createStorageController } from './storage-controller';
 import { type LauncherMessage, parseLauncherMessage } from './webview-protocol';
 
 export function createLauncherRouter({
+  settings,
   extensionVersion,
   vscode,
   post,
@@ -32,6 +35,7 @@ export function createLauncherRouter({
   storageController,
   inspector,
 }: {
+  settings: Pick<InspectorSettingsStore, 'presetSnapshot'>;
   extensionVersion: string;
   vscode: typeof VSCode;
   post: (message: unknown) => void;
@@ -155,6 +159,13 @@ export function createLauncherRouter({
         );
       case 'switchTab':
         return inspector.switchTab();
+      case 'savePreset':
+      case 'managePresets':
+        return managePresets(
+          { vscode, settings, configuration, post },
+          message.serverUrl,
+          message.type === 'savePreset' ? message.text : undefined,
+        );
       case 'exportDiagnostics':
         return exportDiagnostics(
           vscode,

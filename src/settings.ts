@@ -2,6 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import type * as vscode from 'vscode';
 
 export const settingsPrefix = 'appiumInspectorBridge.settings.v1:';
+const presetPrefix = 'appiumInspectorBridge.presets.v1:';
+function presetKey(version: string) {
+  return presetPrefix + createHash('sha256').update(version).digest('hex');
+}
 const revisionKey = 'appiumInspectorBridge.deletionRevision';
 function endpointRevision(key: string): string {
   return `${revisionKey}:${createHash('sha256').update(key).digest('hex')}`;
@@ -102,12 +106,14 @@ export class InspectorSettingsStore {
       if (key) {
         const previous = await this.dataKey(key);
         await this.secrets.store(endpointRevision(key), randomUUID());
+        await this.secrets.delete(presetKey(previous));
         return this.secrets.delete(previous);
       }
       const keys = await this.secrets.keys();
       await this.secrets.store(revisionKey, randomUUID());
       for (const name of keys) {
         if (
+          name.startsWith(presetPrefix) ||
           name.startsWith(settingsPrefix) ||
           name.startsWith(`${revisionKey}:`)
         )
@@ -116,6 +122,37 @@ export class InspectorSettingsStore {
     });
     this.writes = deletion.catch(() => undefined);
     return deletion;
+  }
+
+  // Presets never enter the Inspector localStorage bridge.
+  async presetSnapshot(url: string) {
+    await this.writes;
+    const base = settingsPrefix + url;
+    const version = await this.dataKey(base);
+    const key = presetKey(version);
+    const raw = await this.secrets.get(key);
+    const current = async () =>
+      version === (await this.dataKey(base)) &&
+      raw === (await this.secrets.get(key));
+    return {
+      raw,
+      current,
+      commit: (next: string | undefined, allowed: () => boolean) => {
+        const write = this.writes.then(async () => {
+          if (!(await current()) || !allowed()) return false;
+          if (next === undefined) await this.secrets.delete(key);
+          else await this.secrets.store(key, next);
+          if (version === (await this.dataKey(base))) return true;
+          await this.secrets.delete(key);
+          return false;
+        });
+        this.writes = write.then(
+          () => undefined,
+          () => undefined,
+        );
+        return write;
+      },
+    };
   }
 
   get canClearAll(): boolean {

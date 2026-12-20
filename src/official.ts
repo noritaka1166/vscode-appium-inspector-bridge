@@ -402,16 +402,21 @@ export function launcherHtml(
         <button id="open-device" disabled>${labels.openDevice}</button>
         <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
         <p id="device-validation" class="validation" role="status"></p>
+        <button id="device-preset" hidden disabled>${ja ? '端末の JSON をプリセットに保存' : 'Save Device JSON as Preset'}</button>
         <button id="copy-caps" disabled>${labels.copyJson}</button>
         <p>${details.device}</p>
       </details>
       <details id="capability-check">
-        <summary>${ja ? 'Capabilities を検証' : 'Validate Capabilities'}</summary>
-        <p>${ja ? 'JSON を 1 組入力してください。検証用の入力は保存せず、Inspector に送信しません。' : 'Enter one JSON capability set. This input is not saved or sent to Inspector.'}</p>
+        <summary>${ja ? 'Capabilities の検証・プリセット' : 'Validate Capabilities &amp; Presets'}</summary>
+        <p>${ja ? 'JSON を 1 組入力してください。検証だけでは保存されません。' : 'Enter one JSON capability set. Validation alone does not save it.'}</p>
         <label>Capabilities JSON<textarea id="validation-input" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
         <div class="row">
           <button id="validate-caps">${ja ? '検証する' : 'Validate'}</button>
           <button id="clear-validation">${ja ? 'クリア' : 'Clear'}</button>
+        </div>
+        <div id="preset-tools" hidden>
+          <button id="save-preset">${ja ? 'プリセットとして保存' : 'Save as Preset'}</button>
+          <button id="manage-presets">${ja ? 'プリセットを管理' : 'Manage Presets'}</button>
         </div>
         <p id="validation-result" class="validation" role="status"></p>
       </details>
