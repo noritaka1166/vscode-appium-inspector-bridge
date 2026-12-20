@@ -307,6 +307,7 @@ const messageHandlers = {
     $('port-note').textContent = text;
   },
   devices: showDevices,
+  restoreServer: () => send('watchServer'),
   profileSelected: ({ serverUrl }) => {
     resetSessions();
     $('server-url').value = serverUrl;
@@ -337,4 +338,3 @@ window.addEventListener('message', ({ data }) => {
   messageHandlers[data.type](data);
 });
 send('ready');
-send('watchServer');

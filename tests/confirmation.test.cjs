@@ -602,3 +602,32 @@ test('timeout offers logs and retries only the failed start operation', async (t
   await h.send({ type: 'retryStartup' });
   assert.equal(h.panels().length, 1);
 });
+
+test('workspace follows manual URL changes even when a previous Inspector finishes opening later', async () => {
+  const h = host();
+  const first = 'http://127.0.0.1:4723';
+  const second = 'http://127.0.0.1:4730/wd/hub';
+  const previous = h.open(first);
+  await h.send({ type: 'watchServer', serverUrl: second });
+  await previous;
+  await h.command('workspace');
+  assert.deepEqual(
+    h.requests.filter((url) => url.endsWith('/inspector')),
+    [`${first}/inspector`, 'http://127.0.0.1:4730/inspector'],
+  );
+  assert.ok(h.requests.includes(`${second}/status`));
+  assert.match(h.panels()[0].title, /4723/);
+  assert.match(h.panels()[1].title, /4730/);
+});
+
+test('workspace never falls back to the last valid URL after clearing or invalidating input', async () => {
+  const h = host();
+  await h.open();
+  for (const serverUrl of ['', 'https://example.org']) {
+    await h.send({ type: 'watchServer', serverUrl });
+    const before = h.requests.length;
+    await h.command('workspace');
+    assert.equal(h.requests.length, before);
+    assert.equal(h.panels().length, 1);
+  }
+});

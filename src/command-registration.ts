@@ -8,7 +8,7 @@ export function registerCommands(
   launcherController: Pick<LauncherController, 'handle'>,
   inspectorPanels: Pick<InspectorPanelManager, 'active'>,
   clipboardEnabled: () => boolean,
-  endpoints: { readonly currentUrl: string; readonly officialServer: string },
+  endpoint: { readonly currentUrl: string },
 ) {
   async function openInspector(): Promise<void> {
     await vscode.commands.executeCommand(
@@ -31,7 +31,7 @@ export function registerCommands(
       vscode.commands.registerCommand(`appiumInspectorBridge.${type}`, () =>
         launcherController.handle({
           type,
-          serverUrl: endpoints.currentUrl,
+          serverUrl: endpoint.currentUrl,
         }),
       ),
     );
@@ -70,7 +70,7 @@ export function registerCommands(
     vscode.commands.registerCommand('appiumInspectorBridge.workspace', () =>
       launcherController.handle({
         type: 'openOfficial',
-        serverUrl: endpoints.officialServer,
+        serverUrl: endpoint.currentUrl,
       }),
     ),
   );

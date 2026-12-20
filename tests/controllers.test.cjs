@@ -18,7 +18,6 @@ test('session requests and invalidation are scoped to each controller', async ()
       vscode: { workspace: { isTrusted: true } },
       post: () => {},
       appiumServer: { manages: () => false },
-      rememberServer: () => {},
       listRunningSessions,
       openTab: async (server, options) =>
         opened.push([server, options.attachSessionId]),

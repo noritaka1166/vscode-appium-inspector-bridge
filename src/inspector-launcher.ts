@@ -45,9 +45,9 @@ export function createInspectorLauncher({
   fetch: typeof globalThis.fetch;
   hasView: () => boolean;
 }) {
-  let officialServer = 'http://127.0.0.1:4723';
-  let currentUrl = officialServer;
-  let pendingProfile: string | undefined;
+  // Only explicit selection changes the endpoint. Async operations keep their own URL.
+  let currentUrl = 'http://127.0.0.1:4723';
+  let pendingProfile = false;
   interface LaunchRequest {
     serverUrl: string;
     serverOnly: boolean;
@@ -75,7 +75,7 @@ export function createInspectorLauncher({
 
   async function reconnect(serverUrl: string): Promise<void> {
     const url = serverKey(serverUrl);
-    connectionMonitor.watch(url);
+    refreshMonitor(serverUrl);
     if (!(await probeServer(url, fetch)))
       throw new Error(
         t(
@@ -86,7 +86,6 @@ export function createInspectorLauncher({
     const result = await inspectorPanels.revealExisting(url);
     if (result === 'cancelled') return;
     if (result === 'missing') await openOfficial(serverUrl);
-    else officialServer = serverUrl;
     post({
       type: 'notice',
       level: 'success',
@@ -107,11 +106,9 @@ export function createInspectorLauncher({
   function selectServer(serverUrl: string) {
     failedLaunch = undefined;
     currentUrl = serverUrl;
-    officialServer = serverUrl;
-    if (!hasView()) {
-      pendingProfile = serverUrl;
-      connectionMonitor.watch(serverUrl);
-    } else post({ type: 'profileSelected', serverUrl });
+    pendingProfile = !hasView();
+    if (pendingProfile) connectionMonitor.watch(currentUrl);
+    else post({ type: 'profileSelected', serverUrl: currentUrl });
   }
 
   async function retryLaunch(action: 'choosePort' | 'retryStartup') {
@@ -134,22 +131,23 @@ export function createInspectorLauncher({
     failedLaunch = undefined;
     const { serverUrl, deviceId, serverOnly } = request;
     const device = deviceId ? selectedDevice(deviceId) : undefined;
+    const selection = currentUrl;
     try {
       await ensureServer(serverUrl);
     } catch (error) {
-      if (error instanceof StartupError)
+      if (error instanceof StartupError && currentUrl === selection)
         failedLaunch = { ...request, reason: error.reason };
       throw error;
     }
     if (!serverOnly) return openOfficial(serverUrl, { device });
-    connectionMonitor.watch(serverUrl);
+    refreshMonitor(serverUrl);
     void vscode.window.showInformationMessage(
       t('Appium Server に接続しました。', 'Connected to Appium Server.'),
     );
   }
 
   async function ensureServer(serverUrl: string) {
-    connectionMonitor.watch(serverUrl);
+    refreshMonitor(serverUrl);
     if (await appiumServer.isReachable(serverKey(serverUrl))) return;
     if (vscode.workspace.isTrusted && (await portInUse(serverUrl)))
       throw new StartupError('occupied', serverUrl);
@@ -204,7 +202,6 @@ export function createInspectorLauncher({
         ),
       );
     }
-    officialServer = rawUrl;
     const normalizedServerUrl = normalizeServerUrl(rawUrl);
     await inspectorPanels.open(url, normalizedServerUrl, options);
   }
@@ -212,18 +209,18 @@ export function createInspectorLauncher({
   function watch(serverUrl: string) {
     if (currentUrl !== serverUrl) failedLaunch = undefined;
     currentUrl = serverUrl;
-    connectionMonitor.watch(serverUrl);
+    connectionMonitor.watch(currentUrl);
   }
 
-  function rememberServer(url: string) {
-    officialServer = url;
+  function refreshMonitor(serverUrl: string) {
+    if (serverUrl === currentUrl) connectionMonitor.watch(currentUrl);
   }
 
   function replay() {
     if (pendingProfile) {
-      post({ type: 'profileSelected', serverUrl: pendingProfile });
-      pendingProfile = undefined;
-    }
+      post({ type: 'profileSelected', serverUrl: currentUrl });
+      pendingProfile = false;
+    } else post({ type: 'restoreServer' });
   }
 
   async function changePort() {
@@ -236,14 +233,10 @@ export function createInspectorLauncher({
     get currentUrl() {
       return currentUrl;
     },
-    get officialServer() {
-      return officialServer;
-    },
     get failedLaunch() {
       return failedLaunch;
     },
     watch,
-    rememberServer,
     replay,
     changePort,
     checkLocalPort,
@@ -253,7 +246,7 @@ export function createInspectorLauncher({
     launch,
     reconnect,
     openTab(serverUrl: string, options?: InspectorOptions) {
-      connectionMonitor.watch(serverUrl);
+      refreshMonitor(serverUrl);
       return openOfficial(serverUrl, options);
     },
     switchTab: () => inspectorPanels.switchTab(),

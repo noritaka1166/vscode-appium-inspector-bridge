@@ -13,7 +13,6 @@ export function createSessionController({
   appiumServer,
   discoveryEnabled,
   listRunningSessions,
-  rememberServer,
   openTab,
 }: {
   vscode: Pick<typeof VSCode, 'workspace' | 'window' | 'env'>;
@@ -22,7 +21,6 @@ export function createSessionController({
   appiumServer: Pick<AppiumServerController, 'sessionDiscovery' | 'manages'>;
   discoveryEnabled: () => boolean;
   listRunningSessions: (url: string) => Promise<SessionReport>;
-  rememberServer: (url: string) => void;
   openTab: (url: string, options: InspectorOptions) => Promise<void>;
 }) {
   let sessionReport: SessionReport | undefined;
@@ -60,7 +58,6 @@ export function createSessionController({
       const report = await listRunningSessions(serverUrl);
       if (request !== sessionRequest) return;
       sessionReport = report;
-      if (!background) rememberServer(serverUrl);
       post({ type: 'sessions', report, requestedUrl: serverUrl });
     } catch (error) {
       if (request !== sessionRequest) return;

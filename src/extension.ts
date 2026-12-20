@@ -172,7 +172,6 @@ export function activate(context: vscode.ExtensionContext): void {
     discoveryEnabled,
     clipboardEnabled,
     listRunningSessions,
-    rememberServer: inspector.rememberServer,
     openTab: inspector.openTab,
   });
   const storageController = createStorageController({
