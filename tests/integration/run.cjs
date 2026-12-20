@@ -240,6 +240,23 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       null,
       { timeout: 5000 },
     );
+    // CDP can select the page without activating the macOS application.
+    if (process.platform === 'darwin') {
+      const cdp = await browser.newBrowserCDPSession();
+      const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+      await cdp.detach();
+      const pid = processInfo.find((process) => process.type === 'browser')?.id;
+      assert.ok(Number.isSafeInteger(pid) && pid > 0);
+      require('node:child_process').execFileSync('osascript', [
+        '-l',
+        'JavaScript',
+        '-e',
+        `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}).activateWithOptions(2)`,
+      ]);
+    }
+    await frame.page().waitForFunction(() => document.hasFocus(), null, {
+      timeout: 5000,
+    });
     await auto.check();
     await frame
       .locator('#session-list strong')
