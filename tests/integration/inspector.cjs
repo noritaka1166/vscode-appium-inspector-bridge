@@ -39,7 +39,7 @@ async function inspectorFrame(page, excluded, signal) {
     }
     await delay(100, undefined, { signal });
   }
-  throw Error('The Inspector relay did not render a new frame');
+  throw new Error('The Inspector relay did not render a new frame');
 }
 
 async function verifyInspector({

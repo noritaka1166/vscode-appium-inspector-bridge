@@ -255,10 +255,9 @@ async function driverReport(
   };
   let results: unknown;
   try {
+    const nodeCommand = nodePlatform === 'win32' ? 'node.exe' : 'node';
     const node = process.versions.electron
-      ? await resolveTrustedCommand(
-          nodePlatform === 'win32' ? 'node.exe' : 'node',
-        )
+      ? await resolveTrustedCommand(nodeCommand)
       : process.execPath;
     const metadata = drivers.map(([, { installPath, mainClass, pkgName }]) => ({
       installPath,

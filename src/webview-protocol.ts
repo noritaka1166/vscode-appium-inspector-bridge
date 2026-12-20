@@ -119,19 +119,11 @@ export function parseLauncherMessage(
         Number.isSafeInteger(value.revision)
         ? { type: value.type, text: value.text, revision: value.revision }
         : undefined;
-    case 'openDevice': {
-      const deviceId = nonEmptyString(value, 'deviceId');
-      const serverUrl = nonEmptyString(value, 'serverUrl');
-      return deviceId && serverUrl
-        ? { type: value.type, deviceId, serverUrl }
-        : undefined;
-    }
+    case 'openDevice':
     case 'detectApp':
     case 'deviceCapabilities':
-    case 'copyCapabilities': {
-      const deviceId = nonEmptyString(value, 'deviceId');
-      return deviceId ? { type: value.type, deviceId } : undefined;
-    }
+    case 'copyCapabilities':
+      return parseDeviceMessage(value.type, value);
     case 'watchServer':
     case 'serverProfiles':
       return typeof value.serverUrl === 'string'
@@ -182,4 +174,15 @@ export function parseLauncherMessage(
     default:
       return undefined;
   }
+}
+
+function parseDeviceMessage(
+  type: 'openDevice' | 'detectApp' | 'deviceCapabilities' | 'copyCapabilities',
+  value: Record<string, unknown>,
+): LauncherMessage | undefined {
+  const deviceId = nonEmptyString(value, 'deviceId');
+  if (!deviceId) return undefined;
+  if (type !== 'openDevice') return { type, deviceId };
+  const serverUrl = nonEmptyString(value, 'serverUrl');
+  return serverUrl ? { type, deviceId, serverUrl } : undefined;
 }

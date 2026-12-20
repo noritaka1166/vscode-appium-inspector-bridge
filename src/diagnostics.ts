@@ -24,9 +24,10 @@ function version(input?: string) {
 function errors(log: string) {
   const entries: string[] = [];
   for (const line of log.split('\n')) {
-    const code = line.match(
-      /\b(EADDRINUSE|ECONNREFUSED|ECONNRESET|ENOENT|EACCES|ETIMEDOUT|ENOTFOUND|EPIPE)\b/i,
-    );
+    const code =
+      /\b(EADDRINUSE|ECONNREFUSED|ECONNRESET|ENOENT|EACCES|ETIMEDOUT|ENOTFOUND|EPIPE)\b/i.exec(
+        line,
+      );
     if (code) entries.push(code[1].toUpperCase());
     else if (/timeout|timed out|タイムアウト/i.test(line))
       entries.push('Timeout');
@@ -47,17 +48,17 @@ function deviceSummary(report: DeviceReport) {
   ).length;
   const ios = report.devices.filter((d) => d.platform === 'iOS');
   const booted = ios.filter((d) => d.booted).length;
+  const androidFailure =
+    report.issue === 'checkSdk' ? 'adb unavailable' : 'check failed';
+  const authorized = report.issue === 'authorizeDevice' ? 'yes' : 'no';
   const androidState = report.androidFailed
-    ? report.issue === 'checkSdk'
-      ? 'adb unavailable'
-      : 'check failed'
-    : `connected: ${android.length} (emulators: ${emulators}); offline: ${report.offline ?? 0}; unauthorized: ${report.issue === 'authorizeDevice' ? 'yes' : 'no'}`;
+    ? androidFailure
+    : `connected: ${android.length} (emulators: ${emulators}); offline: ${report.offline ?? 0}; unauthorized: ${authorized}`;
+  const simulators = report.iosFailed
+    ? 'check failed'
+    : `${booted} booted of ${ios.length} available`;
   const iosState =
-    process.platform !== 'darwin'
-      ? 'not supported on this OS'
-      : report.iosFailed
-        ? 'check failed'
-        : `${booted} booted of ${ios.length} available`;
+    process.platform === 'darwin' ? simulators : 'not supported on this OS';
   return `- Android: ${androidState}\n- iOS simulators: ${iosState}`;
 }
 
@@ -78,12 +79,13 @@ export function diagnosticMarkdown(data: {
           `${publicDrivers.has(id) ? id : 'other'} ${version(v)}`,
       )
       .join(', ') ?? (drivers.status === 'warning' ? 'none' : 'unknown');
+  const unavailable =
+    plugin.remediation === 'installOfficial' ? 'not installed' : 'unknown';
+  const reachability = data.connected ? 'reachable' : 'unreachable';
   const inspector =
     plugin.status === 'ok'
       ? `installed ${version(plugin.version)}`
-      : plugin.remediation === 'installOfficial'
-        ? 'not installed'
-        : 'unknown';
+      : unavailable;
   return `## Appium Inspector Bridge diagnostics
 
 - OS (extension host): ${process.platform} release ${version(release())} (${process.arch})
@@ -92,7 +94,7 @@ export function diagnosticMarkdown(data: {
 - Node.js (extension host): ${version(process.versions.node)}
 - Appium CLI: ${version(appium.version)} (check: ${appium.status})
 - Managed server: ${data.managed ? 'running' : 'stopped'}
-- Selected server: ${data.connected === undefined ? 'invalid URL' : data.connected ? 'reachable' : 'unreachable'}
+- Selected server: ${data.connected === undefined ? 'invalid URL' : reachability}
 - Inspector plugin: ${inspector}
 - Installed drivers: ${driverList}
 ${deviceSummary(data.devices)}

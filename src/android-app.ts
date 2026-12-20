@@ -16,23 +16,35 @@ export function parseForegroundApp(output: string): AndroidApp | undefined {
     'ResumedActivity',
     'mFocusedApp',
   ]) {
-    for (const line of lines) {
-      if (!line.startsWith(marker)) continue;
-      const record = line.slice(marker.length).trimStart();
-      if (!record.startsWith('=') && !record.startsWith(':')) continue;
-      const component =
-        /(?:^|\s)([a-zA-Z][\w]*(?:\.[a-zA-Z][\w]*)*)\/(\.?[a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*)(?=\s|\}|$)/.exec(
-          record.slice(1).trim(),
-        );
-      if (!component) continue;
-      const [, appPackage, activity] = component;
-      return {
-        appPackage,
-        appActivity: activity.startsWith('.')
-          ? appPackage + activity
-          : activity,
-      };
-    }
+    const app = findComponent(lines, marker);
+    if (app) return app;
+  }
+  return undefined;
+}
+
+function findComponent(lines: string[], marker: string) {
+  for (const line of lines) {
+    if (!line.startsWith(marker)) continue;
+    const record = line.slice(marker.length).trimStart();
+    if (!record.startsWith('=') && !record.startsWith(':')) continue;
+    const app = parseComponent(record.slice(1).trim());
+    if (app) return app;
+  }
+  return undefined;
+}
+
+function parseComponent(record: string) {
+  for (const token of record.split(/\s+/)) {
+    const component =
+      /^([a-zA-Z]\w*(?:\.[a-zA-Z]\w*)*)\/(\.?[a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*)(?=\}|$)/.exec(
+        token,
+      );
+    if (!component) continue;
+    const [, appPackage, activity] = component;
+    return {
+      appPackage,
+      appActivity: activity.startsWith('.') ? appPackage + activity : activity,
+    };
   }
   return undefined;
 }

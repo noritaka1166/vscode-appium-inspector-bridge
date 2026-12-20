@@ -139,10 +139,7 @@ export function createInspectorLauncher({
 
   async function retryLaunch(action: 'choosePort' | 'retryStartup') {
     const previous = failedLaunch;
-    if (
-      !previous ||
-      previous.reason !== (action === 'choosePort' ? 'occupied' : 'timeout')
-    )
+    if (previous?.reason !== (action === 'choosePort' ? 'occupied' : 'timeout'))
       return;
     const url =
       action === 'choosePort'

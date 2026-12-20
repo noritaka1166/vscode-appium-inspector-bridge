@@ -268,18 +268,7 @@ export async function runSetup(
     if (!pick.run) continue;
     if (pick === next) break;
     if (pick.run === steps.installOfficial) {
-      const accept = t('インストール', 'Install');
-      if (
-        (await window.showWarningMessage(
-          t(
-            '現在の Appium 環境に Inspector プラグインを導入しますか？',
-            'Install the Inspector plugin in the current Appium environment?',
-          ),
-          { modal: true },
-          accept,
-        )) !== accept
-      )
-        return;
+      if (!(await confirmInspectorInstall(window))) return;
     }
     await pick.run();
   }
@@ -290,4 +279,18 @@ export async function runSetup(
     )
   )
     await steps.launch();
+}
+
+async function confirmInspectorInstall(window: typeof vscode.window) {
+  const accept = t('インストール', 'Install');
+  return (
+    (await window.showWarningMessage(
+      t(
+        '現在の Appium 環境に Inspector プラグインを導入しますか？',
+        'Install the Inspector plugin in the current Appium environment?',
+      ),
+      { modal: true },
+      accept,
+    )) === accept
+  );
 }

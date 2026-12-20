@@ -41,11 +41,9 @@ export function createDeviceController({
           'Trust this workspace before listing devices with adb or xcrun.',
         ),
       );
-    if (!scanning) {
-      scanning = scan(background).finally(() => {
-        scanning = undefined;
-      });
-    }
+    scanning ??= scan(background).finally(() => {
+      scanning = undefined;
+    });
     return scanning;
   }
 

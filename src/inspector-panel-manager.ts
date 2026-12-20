@@ -33,7 +33,7 @@ export interface InspectorOptions {
 interface InspectorPanelState {
   current: () => boolean;
   relay: InspectorRelay;
-  tunnel?: InspectorOptions['tunnel'];
+  tunnel?: NonNullable<InspectorOptions['tunnel']>;
   serverUrl: string;
 }
 
@@ -178,12 +178,11 @@ export class InspectorPanelManager implements vscode.Disposable {
       ? { temporary: true, capabilities: false }
       : this.dependencies.storagePolicy();
     const loaded = await this.settings.open(normalizedServerUrl, policy);
-    const restoreId =
-      this.dependencies.restoreEnabled() && !policy.temporary
-        ? restore
-          ? loaded.restoreId
-          : await loaded.rememberTab().catch(() => undefined)
-        : undefined;
+    const restoreId = await this.resolveRestoreId(
+      loaded,
+      policy.temporary,
+      Boolean(restore),
+    );
     if (restore && (!restore.active() || restoreId !== restore.id)) {
       if (restore.active()) restore.panel.dispose();
       return;
@@ -227,31 +226,12 @@ export class InspectorPanelManager implements vscode.Disposable {
     }
     let created: vscode.WebviewPanel | undefined;
     try {
-      const display = device ? `${device.platform} · ${device.name}` : label;
-      const temporaryLabel = language === 'ja' ? '一時利用' : 'Temporary';
-      const panel =
-        restore?.panel ??
-        this.dependencies.vscode.window.createWebviewPanel(
-          'appiumInspectorBridge.official',
-          [
-            policy.temporary ? temporaryLabel : undefined,
-            display,
-            'Appium Inspector Bridge',
-            upstream.host,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-          this.panels.size
-            ? this.dependencies.vscode.ViewColumn.Beside
-            : this.dependencies.vscode.ViewColumn.One,
-          {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [],
-          },
-        );
+      const panel = this.createPanel(upstream, language, policy.temporary, {
+        device,
+        label,
+        restore,
+      });
       created = panel;
-      if (restore) panel.title = `Appium Inspector Bridge · ${upstream.host}`;
       this.panels.set(panel, {
         current: loaded.current,
         tunnel,
@@ -311,6 +291,49 @@ export class InspectorPanelManager implements vscode.Disposable {
     }
   }
 
+  private async resolveRestoreId(
+    loaded: Awaited<ReturnType<InspectorSettingsStore['open']>>,
+    temporary: boolean,
+    restoring: boolean,
+  ) {
+    if (!this.dependencies.restoreEnabled() || temporary) return undefined;
+    if (restoring) return loaded.restoreId;
+    return loaded.rememberTab().catch(() => undefined);
+  }
+
+  private createPanel(
+    upstream: URL,
+    language: string,
+    temporary: boolean,
+    { device, label, restore }: InspectorOptions,
+  ) {
+    const display = device ? `${device.platform} · ${device.name}` : label;
+    const temporaryLabel = language === 'ja' ? '一時利用' : 'Temporary';
+    const panel =
+      restore?.panel ??
+      this.dependencies.vscode.window.createWebviewPanel(
+        'appiumInspectorBridge.official',
+        [
+          temporary ? temporaryLabel : undefined,
+          display,
+          'Appium Inspector Bridge',
+          upstream.host,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        this.panels.size
+          ? this.dependencies.vscode.ViewColumn.Beside
+          : this.dependencies.vscode.ViewColumn.One,
+        {
+          enableScripts: true,
+          retainContextWhenHidden: true,
+          localResourceRoots: [],
+        },
+      );
+
+    if (restore) panel.title = `Appium Inspector Bridge · ${upstream.host}`;
+    return panel;
+  }
   dispose(): void {
     this.disposed = true;
     for (const [panel, { relay, tunnel }] of this.panels) {

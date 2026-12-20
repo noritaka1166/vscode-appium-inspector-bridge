@@ -247,7 +247,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       await cdp.detach();
       const pid = processInfo.find((process) => process.type === 'browser')?.id;
       assert.ok(Number.isSafeInteger(pid) && pid > 0);
-      require('node:child_process').execFileSync('osascript', [
+      require('node:child_process').execFileSync('/usr/bin/osascript', [
         '-l',
         'JavaScript',
         '-e',

@@ -16,7 +16,7 @@ export function validDestination(value: string) {
   const host = parts.pop() ?? '';
   return (
     parts.length <= 1 &&
-    (!parts.length || /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}$/.test(parts[0])) &&
+    (!parts.length || /^\w[\w.-]{0,63}$/.test(parts[0])) &&
     host.length <= 253 &&
     host
       .split('.')
@@ -28,7 +28,7 @@ export function validDestination(value: string) {
 }
 
 export function validPort(value: string) {
-  return /^[1-9][0-9]{0,4}$/.test(value) && Number(value) <= 65535;
+  return /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 65535;
 }
 
 export function sshArgs(
@@ -85,16 +85,17 @@ async function freePort(): Promise<number> {
   });
 }
 
+const defaultTools = {
+  resolve: resolveSshExecutable,
+  port: freePort,
+  spawn,
+  probe: probeServer,
+};
 export async function connectTunnel(
   destination: string,
   remotePort: string,
   lifetime: AbortSignal,
-  tools = {
-    resolve: resolveSshExecutable,
-    port: freePort,
-    spawn,
-    probe: probeServer,
-  },
+  tools = defaultTools,
 ): Promise<Tunnel> {
   const executable = await tools.resolve().catch(() => {
     throw new Error(

@@ -107,7 +107,7 @@ export class ConnectionMonitor {
 
   // A foreground status request also supplies the next monitoring result.
   record(raw: string, connected: boolean): void {
-    if (!this.state || this.state.url !== serverKey(raw)) return;
+    if (this.state?.url !== serverKey(raw)) return;
     this.generation++;
     this.controller?.abort();
     this.controller = undefined;
@@ -129,11 +129,8 @@ export class ConnectionMonitor {
   private update(connected: boolean): void {
     if (!this.state) return;
     this.failures = connected ? 0 : Math.min(3, this.failures + 1);
-    const owner = this.managed(this.state.url)
-      ? 'managed'
-      : connected
-        ? 'external'
-        : 'unknown';
+    const unmanaged = connected ? 'external' : 'unknown';
+    const owner = this.managed(this.state.url) ? 'managed' : unmanaged;
     const status = connected ? 'connected' : 'disconnected';
     if (this.state.status !== status || this.state.owner !== owner) {
       this.state = { ...this.state, status, owner };

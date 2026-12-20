@@ -7,13 +7,15 @@ interface Profile {
   url: string;
 }
 
+type ProfileEntry = { label: string; description: string };
+type ProfileWindow = Pick<
+  typeof vscode.window,
+  'showInputBox' | 'showQuickPick' | 'showWarningMessage'
+>;
 const key = 'appiumInspectorBridge.serverProfiles.v1';
 
 export async function chooseServerProfile(
-  window: Pick<
-    typeof vscode.window,
-    'showInputBox' | 'showQuickPick' | 'showWarningMessage'
-  >,
+  window: ProfileWindow,
   storage: vscode.Memento,
   rawUrl: string,
 ): Promise<string | undefined> {
@@ -48,25 +50,7 @@ export async function chooseServerProfile(
     : save;
   if (!choice) return;
   if (choice === remove) {
-    const target = await window.showQuickPick(entries, {
-      title: t('削除する接続先', 'Profile to Delete'),
-    });
-    if (!target) return;
-    const accept = t('削除', 'Delete');
-    if (
-      (await window.showWarningMessage(
-        t(
-          `「${target.label}」を削除しますか？`,
-          `Delete profile “${target.label}”?`,
-        ),
-        { modal: true },
-        accept,
-      )) === accept
-    )
-      await storage.update(
-        key,
-        profiles.filter((item) => item.name !== target.label),
-      );
+    await deleteProfile(window, storage, profiles, entries);
     return;
   }
   if (choice === move) {
@@ -88,11 +72,27 @@ export async function chooseServerProfile(
   }
   if (choice !== save && choice !== edit)
     return normalizeServerUrl(choice.description);
-  const target =
-    choice === edit
-      ? await window.showQuickPick(entries, { title: edit.label })
-      : undefined;
-  if (choice === edit && !target) return;
+  return editProfile(
+    window,
+    storage,
+    profiles,
+    entries,
+    rawUrl,
+    choice === edit ? edit.label : undefined,
+  );
+}
+async function editProfile(
+  window: ProfileWindow,
+  storage: vscode.Memento,
+  profiles: Profile[],
+  entries: ProfileEntry[],
+  rawUrl: string,
+  editTitle?: string,
+) {
+  const target = editTitle
+    ? await window.showQuickPick(entries, { title: editTitle })
+    : undefined;
+  if (editTitle && !target) return;
   const index = target ? entries.indexOf(target) : -1;
   const address = target
     ? await window.showInputBox({
@@ -135,4 +135,31 @@ export async function chooseServerProfile(
   });
   await storage.update(key, updated);
   return url;
+}
+
+async function deleteProfile(
+  window: ProfileWindow,
+  storage: vscode.Memento,
+  profiles: Profile[],
+  entries: ProfileEntry[],
+) {
+  const target = await window.showQuickPick(entries, {
+    title: t('削除する接続先', 'Profile to Delete'),
+  });
+  if (!target) return;
+  const accept = t('削除', 'Delete');
+  if (
+    (await window.showWarningMessage(
+      t(
+        `「${target.label}」を削除しますか？`,
+        `Delete profile “${target.label}”?`,
+      ),
+      { modal: true },
+      accept,
+    )) === accept
+  )
+    await storage.update(
+      key,
+      profiles.filter((item) => item.name !== target.label),
+    );
 }

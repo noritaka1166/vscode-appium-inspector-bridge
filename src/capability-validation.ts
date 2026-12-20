@@ -58,7 +58,7 @@ const objects = new Set([
   'appium:settings',
   'appium:options',
 ]);
-const required = ['platformName', 'appium:automationName'];
+const required = new Set(['platformName', 'appium:automationName']);
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -67,7 +67,7 @@ function object(value: unknown): value is Record<string, unknown> {
 function fieldError(key: string, value: unknown): string | undefined {
   if (
     strings.has(key) &&
-    (typeof value !== 'string' || (required.includes(key) && !value.trim()))
+    (typeof value !== 'string' || (required.has(key) && !value.trim()))
   )
     return t(
       `${key} に文字列を入力してください。必須項目は空にできません。`,
@@ -168,7 +168,7 @@ function normalized(value: unknown) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-function validateFields(fields: Map<string, unknown>): ValidationResult {
+function expandOptions(fields: Map<string, unknown>): string[] {
   const options = fields.get('appium:options');
   const issues: string[] = [];
   if (object(options)) {
@@ -185,6 +185,10 @@ function validateFields(fields: Map<string, unknown>): ValidationResult {
       fields.set(`appium:${name}`, value);
     }
   }
+  return issues;
+}
+function validateFields(fields: Map<string, unknown>): ValidationResult {
+  const issues = expandOptions(fields);
   for (const key of required) {
     if (
       !fields.has(key) &&

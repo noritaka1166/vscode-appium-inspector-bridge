@@ -145,31 +145,11 @@ export function createLauncherRouter({
         await vscode.commands.executeCommand('workbench.trust.manage');
         return;
 
-      case 'checkSdk':
-      case 'authorizeDevice':
-        return devices.help(message.type);
-      case 'changePort':
-        return inspector.changePort();
-      case 'choosePort':
-      case 'retryStartup':
-        return inspector.retryLaunch(message.type);
-      case 'startServer':
-        return inspector.launch({
-          serverUrl: message.serverUrl,
-          serverOnly: true,
-        });
-
       case 'selectDevice': {
         const device = await devices.selectDevice();
         if (device) await inspector.startOfficial(message.serverUrl, device);
         return;
       }
-      case 'setupWizard':
-        return environment.setup(() =>
-          inspector.startOfficial(inspector.currentUrl),
-        );
-      case 'openRemote':
-        return inspector.openRemote();
       case 'switchTab':
         return inspector.switchTab();
       case 'savePreset':
@@ -273,6 +253,32 @@ export function createLauncherRouter({
       case 'showOutput':
         output.show(true);
         return;
+      default:
+        return dispatchStartup(message);
+    }
+  }
+
+  async function dispatchStartup(message: LauncherMessage): Promise<void> {
+    switch (message.type) {
+      case 'setupWizard':
+        return environment.setup(() =>
+          inspector.startOfficial(inspector.currentUrl),
+        );
+      case 'openRemote':
+        return inspector.openRemote();
+      case 'checkSdk':
+      case 'authorizeDevice':
+        return devices.help(message.type);
+      case 'changePort':
+        return inspector.changePort();
+      case 'choosePort':
+      case 'retryStartup':
+        return inspector.retryLaunch(message.type);
+      case 'startServer':
+        return inspector.launch({
+          serverUrl: message.serverUrl,
+          serverOnly: true,
+        });
     }
   }
 

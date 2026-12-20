@@ -124,18 +124,16 @@ export async function managePresets(
     )
       return;
     presets.set(name, text);
-  } else {
-    if (
-      !(await editPreset(
-        { vscode, configuration, post },
-        presets,
-        url,
-        serverUrl,
-        async () => (await snapshot.current()) && allowed(),
-      ))
-    )
-      return;
-  }
+  } else if (
+    !(await editPreset(
+      { vscode, configuration, post },
+      presets,
+      url,
+      serverUrl,
+      async () => (await snapshot.current()) && allowed(),
+    ))
+  )
+    return;
   const serialized = JSON.stringify([...presets]);
   if (serialized.length > 5000000)
     throw new Error(

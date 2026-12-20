@@ -108,10 +108,11 @@ export async function androidHelp(
         () => true,
         () => false,
       ));
+    const sdkStatus = found
+      ? t('SDK 内に adb があります。', 'Found adb in the SDK.')
+      : t('SDK 内に adb が見つかりません。', 'No adb found in the SDK.');
     const status = root
-      ? found
-        ? t('SDK 内に adb があります。', 'Found adb in the SDK.')
-        : t('SDK 内に adb が見つかりません。', 'No adb found in the SDK.')
+      ? sdkStatus
       : t(
           'ANDROID_HOME と ANDROID_SDK_ROOT が未設定です。',
           'ANDROID_HOME and ANDROID_SDK_ROOT are unset.',

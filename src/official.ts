@@ -255,6 +255,8 @@ export function launcherHtml(
   const nonce = randomUUID(),
     ja = japanese(language),
     text = webviewText(language);
+  const localize = (japaneseText: string, englishText: string) =>
+    ja ? japaneseText : englishText;
   const serializedText = JSON.stringify(text).replaceAll(
     '<',
     String.raw`\u003c`,
@@ -356,7 +358,7 @@ export function launcherHtml(
           'Edit capabilities and start or end sessions in the official Inspector. Use Open in a New Inspector Tab to inspect multiple sessions side by side. End sessions before stopping the server.',
       };
   return `<!doctype html>
-<html lang="${ja ? 'ja' : 'en'}">
+<html lang="${localize('ja', 'en')}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -374,8 +376,8 @@ export function launcherHtml(
       </div>
       <button id="launch">${labels.launch}</button>
       <button id="open">${labels.open}</button>
-      <button id="remote">${ja ? 'SSH でリモート Inspector を開く' : 'Open Remote Inspector via SSH'}</button>
-      <button id="switch-tab">${ja ? 'タブを切り替え' : 'Switch Tab'}</button>
+      <button id="remote">${localize('SSH でリモート Inspector を開く', 'Open Remote Inspector via SSH')}</button>
+      <button id="switch-tab">${localize('タブを切り替え', 'Switch Tab')}</button>
       <p id="server-state" role="status">${labels.state}</p>
       <div class="row">
         <button id="stop" disabled>${labels.stop}</button>
@@ -395,40 +397,40 @@ export function launcherHtml(
       <details id="device-tools">
         <summary>${labels.devices}</summary>
         <p>${labels.deviceHelp}</p>
-        <label class="auto-refresh"><input type="checkbox" id="auto-devices" checked>${ja ? '5秒ごとに端末を更新' : 'Refresh devices every 5 seconds'}</label>
+        <label class="auto-refresh"><input type="checkbox" id="auto-devices" checked>${localize('5秒ごとに端末を更新', 'Refresh devices every 5 seconds')}</label>
         <button id="list-devices">${labels.refresh}</button>
         <p id="device-notes" role="status"></p>
         <button id="device-help" hidden></button>
         <label>${labels.device}<select id="device-select" aria-describedby="device-notes" disabled><option value="">${labels.update}</option></select></label>
-        <button id="detect-app" hidden>${ja ? '現在のアプリを取得' : 'Detect Current App'}</button>
-        <button id="clear-app" hidden>${ja ? 'アプリ情報をクリア' : 'Clear App Details'}</button>
+        <button id="detect-app" hidden>${localize('現在のアプリを取得', 'Detect Current App')}</button>
+        <button id="clear-app" hidden>${localize('アプリ情報をクリア', 'Clear App Details')}</button>
         <button id="open-device" disabled>${labels.openDevice}</button>
         <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
         <p id="device-validation" class="validation" role="status"></p>
-        <button id="device-preset" hidden disabled>${ja ? '端末の JSON をプリセットに保存' : 'Save Device JSON as Preset'}</button>
+        <button id="device-preset" hidden disabled>${localize('端末の JSON をプリセットに保存', 'Save Device JSON as Preset')}</button>
         <button id="copy-caps" disabled>${labels.copyJson}</button>
         <p>${details.device}</p>
       </details>
       <details id="capability-check">
-        <summary>${ja ? 'Capabilities の検証・プリセット' : 'Validate Capabilities &amp; Presets'}</summary>
-        <p>${ja ? 'JSON を 1 組入力してください。検証だけでは保存されません。' : 'Enter one JSON capability set. Validation alone does not save it.'}</p>
+        <summary>${localize('Capabilities の検証・プリセット', 'Validate Capabilities &amp; Presets')}</summary>
+        <p>${localize('JSON を 1 組入力してください。検証だけでは保存されません。', 'Enter one JSON capability set. Validation alone does not save it.')}</p>
         <label>Capabilities JSON<textarea id="validation-input" aria-describedby="validation-result" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
         <div class="row">
-          <button id="validate-caps">${ja ? '検証する' : 'Validate'}</button>
-          <button id="clear-validation">${ja ? 'クリア' : 'Clear'}</button>
+          <button id="validate-caps">${localize('検証する', 'Validate')}</button>
+          <button id="clear-validation">${localize('クリア', 'Clear')}</button>
         </div>
         <div id="preset-tools" hidden>
-          <button id="save-preset">${ja ? 'プリセットとして保存' : 'Save as Preset'}</button>
-          <button id="manage-presets">${ja ? 'プリセットを管理' : 'Manage Presets'}</button>
+          <button id="save-preset">${localize('プリセットとして保存', 'Save as Preset')}</button>
+          <button id="manage-presets">${localize('プリセットを管理', 'Manage Presets')}</button>
         </div>
         <p id="validation-result" class="validation" role="status"></p>
       </details>
       <details id="diagnostic-tools">
-        <summary>${ja ? '環境・ドライバー・診断' : 'Environment, Drivers &amp; Diagnostics'}</summary>
+        <summary>${localize('環境・ドライバー・診断', 'Environment, Drivers &amp; Diagnostics')}</summary>
         <button id="check-environment">${labels.check}</button>
         <button id="manage-drivers">${text.showDriverGuide}</button>
-        <button id="export-diagnostics">${ja ? '診断レポートを作成' : 'Create Diagnostic Report'}</button>
-        <button id="export-logs">${ja ? 'ログを保存' : 'Export Logs'}</button>
+        <button id="export-diagnostics">${localize('診断レポートを作成', 'Create Diagnostic Report')}</button>
+        <button id="export-logs">${localize('ログを保存', 'Export Logs')}</button>
       </details>
       <details id="storage">
         <summary>${labels.storage}</summary>
@@ -443,7 +445,7 @@ export function launcherHtml(
         <div id="environment-results" role="status" aria-live="polite"></div>
         <section id="port-check" data-status="warning" hidden>
           <p id="port-note"></p>
-          <button id="change-port">${ja ? '別ポートを選択' : 'Choose Another Port'}</button>
+          <button id="change-port">${localize('別ポートを選択', 'Choose Another Port')}</button>
         </section>
         <section id="android-check" data-status="warning" hidden>
           <p id="android-note"></p>
@@ -452,7 +454,7 @@ export function launcherHtml(
       </details>
       <details>
         <summary>${labels.setup}</summary>
-        <button id="wizard">${ja ? 'セットアップを開始' : 'Start Setup Wizard'}</button>
+        <button id="wizard">${localize('セットアップを開始', 'Start Setup Wizard')}</button>
         <p>${details.setup}</p>
         <button id="install">${labels.install}</button>
         <p>${details.drivers}</p>
@@ -464,7 +466,7 @@ export function launcherHtml(
       <p id="notice" role="status"></p>
       <div id="recovery"></div>
     </main>
-    <div id="loading" hidden role="dialog" aria-modal="true" aria-labelledby="loading-label" tabindex="-1"><div><span id="loading-label" role="status">${text.working}</span><button id="cancel-startup" aria-keyshortcuts="Escape" hidden>${ja ? '起動をキャンセル' : 'Cancel Startup'}</button></div></div>
+    <div id="loading" hidden role="dialog" aria-modal="true" aria-labelledby="loading-label" tabindex="-1"><div><span id="loading-label" role="status">${text.working}</span><button id="cancel-startup" aria-keyshortcuts="Escape" hidden>${localize('起動をキャンセル', 'Cancel Startup')}</button></div></div>
     <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>
     <script nonce="${nonce}" src="${script}"></script>
   </body>
