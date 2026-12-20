@@ -3,6 +3,7 @@ import type { AppiumServerController } from './appium-server';
 import { validateCapabilities } from './capability-validation';
 import { type createConfiguration, discoveryKey } from './configuration';
 import type { createDeviceController } from './device-controller';
+import { exportDiagnostics } from './diagnostics';
 import type { createEnvironmentController } from './environment-controller';
 import { type LogHistory, recoveryActions, showStatus } from './experience';
 import type { createInspectorLauncher } from './inspector-launcher';
@@ -15,6 +16,7 @@ import type { createStorageController } from './storage-controller';
 import { type LauncherMessage, parseLauncherMessage } from './webview-protocol';
 
 export function createLauncherRouter({
+  extensionVersion,
   vscode,
   post,
   visible,
@@ -30,6 +32,7 @@ export function createLauncherRouter({
   storageController,
   inspector,
 }: {
+  extensionVersion: string;
   vscode: typeof VSCode;
   post: (message: unknown) => void;
   visible: () => boolean;
@@ -152,6 +155,15 @@ export function createLauncherRouter({
         );
       case 'switchTab':
         return inspector.switchTab();
+      case 'exportDiagnostics':
+        return exportDiagnostics(
+          vscode,
+          extensionVersion,
+          environment.inspectEnvironment,
+          inspector.currentUrl,
+          history,
+          appiumServer.isRunning,
+        );
       case 'exportLogs':
         return history.export(vscode);
       case 'pollDevices':

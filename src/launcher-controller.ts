@@ -86,6 +86,8 @@ export class LauncherController {
 
 export function getLoadingLabel(message: LauncherMessage): string | undefined {
   switch (message.type) {
+    case 'exportDiagnostics':
+      return t('診断レポートを作成しています…', 'Creating diagnostic report…');
     case 'choosePort':
     case 'retryStartup':
     case 'setupWizard':

@@ -61,6 +61,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     const frame = await findSidebar(browser, deadline, signal);
     await frame.page().bringToFront();
     const input = frame.locator('#server-url');
+    await frame.locator('#export-diagnostics').waitFor({ timeout: 10000 });
     await frame.waitForFunction(
       () => document.querySelector('#copy-caps')?.hidden === true,
       null,
@@ -207,6 +208,12 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     await session.waitFor({ state: 'visible', timeout: 10000 });
     const auto = frame.locator('#auto-sessions');
     assert.equal(await auto.isChecked(), false);
+    await frame.page().bringToFront();
+    await frame.waitForFunction(
+      () => !document.hidden && !document.querySelector('main').inert,
+      null,
+      { timeout: 5000 },
+    );
     await auto.check();
     await frame
       .locator('#session-list strong')

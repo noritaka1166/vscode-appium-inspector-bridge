@@ -28,6 +28,7 @@ export const launcherMessageTypes = [
   'cancelStartup',
   'pollDevices',
   'switchTab',
+  'exportDiagnostics',
   'exportLogs',
   'setupWizard',
   'manageTrust',
@@ -153,6 +154,7 @@ export function parseLauncherMessage(
     case 'discoverySettings':
     case 'pollDevices':
     case 'switchTab':
+    case 'exportDiagnostics':
     case 'exportLogs':
     case 'setupWizard':
     case 'manageTrust':

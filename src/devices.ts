@@ -11,12 +11,16 @@ export interface Device {
   udid: string;
   name: string;
   state: string;
+  booted?: boolean;
   foregroundApp?: AndroidApp;
 }
 export interface DeviceReport {
   devices: Device[];
   notes: string[];
   issue?: AndroidIssue;
+  offline?: number;
+  androidFailed?: boolean;
+  iosFailed?: boolean;
 }
 export type DeviceRunner = (command: string, args: string[]) => Promise<string>;
 
@@ -73,6 +77,7 @@ export function parseAndroid(output: string): DeviceReport {
         'Could not parse the adb device list.',
       ),
     );
+  let offline = 0;
   for (const line of output.split(/\r?\n/)) {
     const match =
       /^(\S+)\s+(device|offline|unauthorized|no permissions)(?:\s|$)(.*)/.exec(
@@ -91,11 +96,13 @@ export function parseAndroid(output: string): DeviceReport {
           '端末のUSBデバッグ許可を確認してください。',
           'Allow USB debugging on the device.',
         );
-      } else if (state === 'offline')
+      } else if (state === 'offline') {
+        offline++;
         guidance = t(
           '端末の接続・起動状態を確認してください。',
           'Check the device connection and boot state.',
         );
+      }
       notes.push(
         t(`${udid}: ${state}。${guidance}`, `${udid}: ${state}. ${guidance}`),
       );
@@ -117,6 +124,7 @@ export function parseAndroid(output: string): DeviceReport {
   return {
     devices,
     notes,
+    offline,
     ...(unauthorized ? { issue: 'authorizeDevice' as const } : {}),
   };
 }
@@ -172,6 +180,7 @@ function parseSimulatorEntry(
     platform: 'iOS',
     udid: entry.udid,
     name: entry.name,
+    booted: entry.state === 'Booted',
     state: t(
       `${runtime}・${simulatorState(entry.state)}`,
       `${runtime} · ${simulatorState(entry.state)}`,
@@ -210,6 +219,7 @@ export async function listDevices(
     } catch (error) {
       return {
         devices: [],
+        androidFailed: true,
         issue:
           (error as NodeJS.ErrnoException)?.code === 'ENOENT'
             ? 'checkSdk'
@@ -246,6 +256,7 @@ export async function listDevices(
       );
     } catch (error) {
       return {
+        iosFailed: true,
         devices: [],
         notes: [
           t(
@@ -259,6 +270,9 @@ export async function listDevices(
   const reports = await Promise.all([android(), ios()]);
   return {
     issue: reports[0].issue,
+    offline: reports[0].offline,
+    androidFailed: reports[0].androidFailed,
+    iosFailed: reports[1].iosFailed,
     devices: reports.flatMap((r) => r.devices),
     notes: reports.flatMap((r) => r.notes),
   };

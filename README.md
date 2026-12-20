@@ -91,6 +91,7 @@ Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** ch
 - **Start Server** checks the selected endpoint and starts Appium if needed without opening Inspector. **Stop Server** only stops an extension-managed server.
 - Use **Select Device and Open**, **Switch Inspector Tab**, **Manage Server Profiles** or **Reconnect** to move between devices and servers.
 - Errors include recovery actions. **Export Redacted Logs** saves recent output from the current extension host. Review the file before sharing.
+- **Create Diagnostic Report** in the sidebar or Command Palette saves a Markdown file for GitHub Issues in a trusted workspace. It checks the selected server, local Appium tools and connected devices. The report includes extension host OS and Node.js versions, VS Code and extension versions, device counts and the last 20 matching error categories. It omits raw logs, server URLs, device names, identifiers and custom driver names. Review before sharing. Nothing is posted automatically.
 
 ### Background refresh
 

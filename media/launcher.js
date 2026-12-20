@@ -57,6 +57,7 @@ $('cancel-startup').onclick = () => {
 };
 $('stop').onclick = () => send('stopServer');
 $('switch-tab').onclick = () => send('switchTab');
+$('export-diagnostics').onclick = () => send('exportDiagnostics');
 $('export-logs').onclick = () => send('exportLogs');
 $('wizard').onclick = () => send('setupWizard');
 let deviceTimer;

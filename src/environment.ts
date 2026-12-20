@@ -24,6 +24,8 @@ interface CheckItem {
   detail: string;
   action?: string;
   remediation?: RemediationAction;
+  version?: string;
+  drivers?: { id: string; version: string }[];
 }
 export interface EnvironmentReport {
   items: CheckItem[];
@@ -272,6 +274,7 @@ export async function checkEnvironment(
     if (Number(match[1]) < 3) {
       items.push({
         name: 'Appium',
+        version,
         status: 'error',
         detail: t(
           `${version}（この拡張は Appium 3 以降が必要です）`,
@@ -283,7 +286,8 @@ export async function checkEnvironment(
         ),
         remediation: 'installAppium',
       });
-    } else items.push({ name: 'Appium', status: 'ok', detail: version });
+    } else
+      items.push({ name: 'Appium', status: 'ok', version, detail: version });
   } catch (error) {
     items.push({
       name: 'Appium',
@@ -331,6 +335,7 @@ export async function checkEnvironment(
             ? {
                 name,
                 status: 'ok',
+                version: entries.inspector.version,
                 detail: `inspector ${entries.inspector.version}`,
               }
             : {
@@ -351,6 +356,10 @@ export async function checkEnvironment(
           ? {
               name,
               status: 'ok',
+              drivers: drivers.map(([id, entry]) => ({
+                id,
+                version: entry.version,
+              })),
               detail: drivers
                 .map(([id, entry]) => `${id} ${entry.version}`)
                 .join('\n'),

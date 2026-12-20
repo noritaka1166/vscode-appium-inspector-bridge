@@ -378,6 +378,7 @@ export function launcherHtml(
         <button id="switch-tab">${ja ? 'タブを切り替え' : 'Switch Tab'}</button>
         <button id="export-logs">${ja ? 'ログを保存' : 'Export Logs'}</button>
       </div>
+      <button id="export-diagnostics">${ja ? '診断レポートを作成' : 'Create Diagnostic Report'}</button>
       <button id="check-environment">${labels.check}</button>
       <details id="running-sessions">
         <summary>${labels.sessions}</summary>

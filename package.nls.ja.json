@@ -16,6 +16,7 @@
   "command.validateCapabilities.title": "Appium Inspector Bridge: Capabilities を検証",
   "command.selectDevice.title": "Appium Inspector Bridge: 端末を選択して開く",
   "command.switchTab.title": "Appium Inspector Bridge: Inspector タブを切り替え",
+  "command.exportDiagnostics.title": "Appium Inspector Bridge: 診断レポートを作成",
   "command.exportLogs.title": "Appium Inspector Bridge: マスキング済みログを保存",
   "command.serverProfiles.title": "Appium Inspector Bridge: 接続先を管理",
   "command.setupWizard.title": "Appium Inspector Bridge: 初回セットアップ",

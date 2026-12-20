@@ -50,6 +50,9 @@ export class LogHistory {
     }
     return safe;
   }
+  snapshot(): string {
+    return this.lines.slice(this.head).join('');
+  }
   async export(api: typeof vscode) {
     if (this.lines.length === this.head) {
       await api.window.showInformationMessage(
@@ -64,7 +67,7 @@ export class LogHistory {
     if (!file) return;
     await api.workspace.fs.writeFile(
       file,
-      Buffer.from(this.lines.slice(this.head).join(''), 'utf8'),
+      Buffer.from(this.snapshot(), 'utf8'),
     );
     void api.window.showInformationMessage(
       t(
