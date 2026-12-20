@@ -192,7 +192,9 @@ export function createEnvironmentController({
     });
   }
 
-  async function inspectEnvironment(): Promise<EnvironmentReport> {
+  async function inspectEnvironment(
+    signal?: AbortSignal,
+  ): Promise<EnvironmentReport> {
     if (!vscode.workspace.isTrusted)
       throw new Error(
         t(
@@ -221,11 +223,15 @@ export function createEnvironmentController({
               `Using PATH Appium: ${runtime.executable}`,
             ),
       );
-    environmentReport = await checkEnvironment(
+    signal?.throwIfAborted();
+    const report = await checkEnvironment(
       createAppiumRunner(
         runtime ? () => Promise.resolve(runtime) : resolveAppiumRuntime,
+        signal,
       ),
     );
+    signal?.throwIfAborted();
+    environmentReport = report;
     post({ type: 'environment', report: environmentReport });
     for (const item of environmentReport.items)
       output.appendLine(

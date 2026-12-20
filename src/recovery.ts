@@ -27,12 +27,13 @@ export class StartupError extends Error {
 }
 
 // Called only after the Appium status check fails. Never stop the existing listener.
-export function portInUse(raw: string): Promise<boolean> {
+export function portInUse(raw: string, signal?: AbortSignal): Promise<boolean> {
   const url = new URL(serverKey(raw));
   return new Promise((resolve) => {
     const socket = createConnection({
       host: url.hostname.replace(/^\[|\]$/g, ''),
       port: Number(url.port || 80),
+      signal,
     });
     const finish = (used: boolean) => {
       socket.destroy();

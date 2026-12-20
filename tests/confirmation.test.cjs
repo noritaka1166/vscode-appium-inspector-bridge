@@ -328,10 +328,15 @@ test('attach requires a current session on the selected server without copying i
 
 test('late session results are discarded after changing the server', async () => {
   const pending = Promise.withResolvers();
-  const h = host(() => pending.promise);
+  let sessionSignal;
+  const h = host((_, __, signal) => {
+    sessionSignal = signal;
+    return pending.promise;
+  });
   const serverUrl = 'http://127.0.0.1:4723';
   const request = h.send({ type: 'listSessions', serverUrl });
   await h.send({ type: 'watchServer', serverUrl: 'http://127.0.0.1:4724' });
+  assert.equal(sessionSignal.aborted, true);
   pending.resolve({ serverUrl, sessions: [{ id: 'old' }] });
   await request;
   assert.ok(!h.events.some((m) => m.type === 'sessions'));
@@ -630,4 +635,51 @@ test('workspace never falls back to the last valid URL after clearing or invalid
     assert.equal(h.requests.length, before);
     assert.equal(h.panels().length, 1);
   }
+});
+
+test('cancel during preflight prevents spawn, clears loading and permits retry', async () => {
+  const h = host();
+  const start = h.start();
+  await h.send({ type: 'cancelStartup' });
+  await start;
+  assert.equal(h.launches.length, 0);
+  assert.equal(h.panels().length, 0);
+  assert.deepEqual(
+    h.events.filter((m) => m.type === 'startupState').map((m) => m.active),
+    [true, false],
+  );
+  assert.equal(
+    h.events.filter((m) => m.type === 'loading').at(-1).active,
+    false,
+  );
+  assert.ok(!h.events.some((m) => m.level === 'error'));
+  await h.start();
+  assert.equal(h.launches.length, 1);
+  await h.send({ type: 'cancelStartup' });
+  assert.equal(h.kills(), 0);
+});
+
+test('stop command cancels startup while the owned process is waiting for status', async (t) => {
+  const { AppiumServerController } = require('../out/appium-server');
+  const waiting = Promise.withResolvers();
+  const h = host();
+  t.mock.method(
+    AppiumServerController.prototype,
+    'isReachable',
+    async function (_, signal) {
+      if (!this.isRunning) return false;
+      waiting.resolve(signal);
+      return new Promise((resolve) =>
+        signal.addEventListener('abort', () => resolve(false), { once: true }),
+      );
+    },
+  );
+  const start = h.start();
+  const signal = await waiting.promise;
+  await h.command('stopServer');
+  await start;
+  assert.equal(signal.aborted, true);
+  assert.equal(h.kills(), 1);
+  assert.equal(h.panels().length, 0);
+  assert.ok(!h.events.some((m) => m.level === 'error'));
 });

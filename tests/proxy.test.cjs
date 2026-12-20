@@ -109,3 +109,33 @@ test('relay pins the selected server and forwards only a local path and query', 
   }
   assert.deepEqual(seen, [[address, path]]);
 });
+
+test('closing the relay interrupts an upstream response even after the request body finished', {
+  timeout: 5000,
+}, async (t) => {
+  const received = Promise.withResolvers(),
+    closed = Promise.withResolvers();
+  const upstream = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.once('close', () => closed.resolve());
+      res.write('partial');
+      received.resolve();
+    });
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    upstream.close();
+    upstream.closeAllConnections();
+  });
+  const relay = await startInspectorProxy(
+    new URL(`http://127.0.0.1:${upstream.address().port}/inspector`),
+    '',
+  );
+  const client = assert.rejects(
+    fetch(relay.url).then((response) => response.text()),
+  );
+  await received.promise;
+  relay.close();
+  await Promise.all([client, closed.promise]);
+});

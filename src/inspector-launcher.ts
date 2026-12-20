@@ -38,16 +38,34 @@ export function createInspectorLauncher({
     InspectorPanelManager,
     'open' | 'revealExisting' | 'switchTab'
   >;
-  inspectEnvironment: () => Promise<EnvironmentReport>;
+  inspectEnvironment: (signal?: AbortSignal) => Promise<EnvironmentReport>;
   confirmDiscovery: () => Promise<boolean>;
   selectedDevice: (id: string) => Device;
-  portInUse: (url: string) => Promise<boolean>;
+  portInUse: (url: string, signal?: AbortSignal) => Promise<boolean>;
   fetch: typeof globalThis.fetch;
   hasView: () => boolean;
 }) {
   // Only explicit selection changes the endpoint. Async operations keep their own URL.
   let currentUrl = 'http://127.0.0.1:4723';
   let pendingProfile = false;
+  const lifetime = new AbortController();
+  let startup: AbortController | undefined;
+
+  function cancelStartup() {
+    if (!startup) return false;
+    startup.abort();
+    return true;
+  }
+
+  function publishStartup() {
+    post({ type: 'startupState', active: Boolean(startup) });
+  }
+
+  function dispose() {
+    lifetime.abort();
+    cancelStartup();
+  }
+
   interface LaunchRequest {
     serverUrl: string;
     serverOnly: boolean;
@@ -76,7 +94,9 @@ export function createInspectorLauncher({
   async function reconnect(serverUrl: string): Promise<void> {
     const url = serverKey(serverUrl);
     refreshMonitor(serverUrl);
-    if (!(await probeServer(url, fetch)))
+    const reachable = await probeServer(url, fetch, lifetime.signal);
+    if (lifetime.signal.aborted) return;
+    if (!reachable)
       throw new Error(
         t(
           'Appium Server に接続できません。拡張管理サーバーは「起動して公式 Inspector を開く」、外部サーバーは起動元で起動後に再接続してください。',
@@ -131,13 +151,30 @@ export function createInspectorLauncher({
     failedLaunch = undefined;
     const { serverUrl, deviceId, serverOnly } = request;
     const device = deviceId ? selectedDevice(deviceId) : undefined;
+    if (startup || lifetime.signal.aborted) return;
     const selection = currentUrl;
+    startup = new AbortController();
+    const { signal } = startup;
+    publishStartup();
     try {
-      await ensureServer(serverUrl);
+      await ensureServer(serverUrl, signal);
+      signal.throwIfAborted();
     } catch (error) {
+      if (signal.aborted && error === signal.reason) {
+        if (!lifetime.signal.aborted)
+          post({
+            type: 'notice',
+            level: 'info',
+            text: t('起動をキャンセルしました。', 'Startup cancelled.'),
+          });
+        return;
+      }
       if (error instanceof StartupError && currentUrl === selection)
         failedLaunch = { ...request, reason: error.reason };
       throw error;
+    } finally {
+      startup = undefined;
+      publishStartup();
     }
     if (!serverOnly) return openOfficial(serverUrl, { device });
     refreshMonitor(serverUrl);
@@ -146,12 +183,20 @@ export function createInspectorLauncher({
     );
   }
 
-  async function ensureServer(serverUrl: string) {
+  async function ensureServer(serverUrl: string, signal: AbortSignal) {
     refreshMonitor(serverUrl);
-    if (await appiumServer.isReachable(serverKey(serverUrl))) return;
-    if (vscode.workspace.isTrusted && (await portInUse(serverUrl)))
-      throw new StartupError('occupied', serverUrl);
-    const report = await inspectEnvironment();
+    const reachable = await appiumServer.isReachable(
+      serverKey(serverUrl),
+      signal,
+    );
+    signal.throwIfAborted();
+    if (reachable) return;
+    const occupied =
+      vscode.workspace.isTrusted && (await portInUse(serverUrl, signal));
+    signal.throwIfAborted();
+    if (occupied) throw new StartupError('occupied', serverUrl);
+    const report = await inspectEnvironment(signal);
+    signal.throwIfAborted();
     if (!report.canStart) {
       const problem = report.items.find(
         (item) => item.status === 'error' && item.remediation,
@@ -172,7 +217,9 @@ export function createInspectorLauncher({
       active: true,
       label: t('Appium Server を起動しています…', 'Starting Appium Server…'),
     });
-    await appiumServer.start(serverUrl, await confirmDiscovery());
+    const discovery = await confirmDiscovery();
+    signal.throwIfAborted();
+    await appiumServer.start(serverUrl, discovery, signal);
   }
 
   async function openOfficial(
@@ -180,13 +227,16 @@ export function createInspectorLauncher({
     options: InspectorOptions = {},
   ): Promise<void> {
     const url = inspectorUrl(rawUrl);
-    let response: Response;
+    let valid: boolean;
     try {
-      response = await fetch(url, {
-        signal: AbortSignal.timeout(5000),
+      const response = await fetch(url, {
+        signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(5000)]),
         redirect: 'error',
       });
+      valid =
+        response.ok && (await response.text()).includes('Appium Inspector');
     } catch {
+      if (lifetime.signal.aborted) return;
       throw new Error(
         t(
           'Appium に接続できません。「起動して公式 Inspector を開く」を押すか、Server URL を確認してください。',
@@ -194,7 +244,8 @@ export function createInspectorLauncher({
         ),
       );
     }
-    if (!response.ok || !(await response.text()).includes('Appium Inspector')) {
+    if (lifetime.signal.aborted) return;
+    if (!valid) {
       throw new SetupRequired(
         t(
           '公式 Inspector が有効になっていません。初回セットアップでプラグインを導入し、Server を --use-plugins=inspector 付きで再起動してください。外部で起動した Server はそのターミナルで停止してください。',
@@ -217,6 +268,7 @@ export function createInspectorLauncher({
   }
 
   function replay() {
+    publishStartup();
     if (pendingProfile) {
       post({ type: 'profileSelected', serverUrl: currentUrl });
       pendingProfile = false;
@@ -237,6 +289,8 @@ export function createInspectorLauncher({
       return failedLaunch;
     },
     watch,
+    cancelStartup,
+    dispose,
     replay,
     changePort,
     checkLocalPort,

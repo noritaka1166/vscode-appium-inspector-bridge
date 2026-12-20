@@ -171,7 +171,8 @@ export function activate(context: vscode.ExtensionContext): void {
     appiumServer,
     discoveryEnabled,
     clipboardEnabled,
-    listRunningSessions,
+    listRunningSessions: (url, signal) =>
+      listRunningSessions(url, fetch, signal),
     openTab: inspector.openTab,
   });
   const storageController = createStorageController({
@@ -212,14 +213,16 @@ export function activate(context: vscode.ExtensionContext): void {
     output,
     configuration.watch(storageController.onStorageChange),
     register(router.handle, () => {
+      sessions.invalidate();
       if (!statusBar) connectionMonitor.dispose();
     }),
   );
   shutdown = async () => {
     connectionMonitor.dispose();
     inspectorPanels.dispose();
-    appiumServer.dispose();
-    await settings.flush();
+    sessions.invalidate();
+    inspector.dispose();
+    await Promise.all([appiumServer.shutdown(), settings.flush()]);
   };
 }
 

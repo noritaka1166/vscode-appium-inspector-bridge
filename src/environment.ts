@@ -196,9 +196,11 @@ const runAppium: AppiumRunner = async (args) => {
 /** Creates a runner that consistently uses the selected global or workspace Appium. */
 export function createAppiumRunner(
   runtime: () => Promise<AppiumRuntime>,
+  signal?: AbortSignal,
 ): AppiumRunner {
   return async (args) => {
     const selected = await runtime();
+    signal?.throwIfAborted();
     const invocation = commandInvocation(selected.executable, args);
     return new Promise((resolve, reject) => {
       execFile(
@@ -206,6 +208,7 @@ export function createAppiumRunner(
         invocation.args,
         {
           cwd: selected.cwd,
+          signal,
           timeout: 15_000,
           maxBuffer: 1024 * 1024,
           encoding: 'utf8',

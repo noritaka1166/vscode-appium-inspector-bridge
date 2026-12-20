@@ -35,15 +35,19 @@ export class SessionDiscoveryError extends Error {}
 export async function listRunningSessions(
   rawServerUrl: string,
   request: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<SessionReport> {
   const serverUrl = serverKey(rawServerUrl);
   let response: Response;
   try {
     response = await request(`${serverUrl}/appium/sessions`, {
-      signal: AbortSignal.timeout(5000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(5000)])
+        : AbortSignal.timeout(5000),
       redirect: 'error',
     });
   } catch {
+    signal?.throwIfAborted();
     throw new Error(
       t(
         'Appium Server の起動中セッションを取得できません。Server URL と接続状態を確認してください。',

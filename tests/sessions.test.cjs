@@ -60,3 +60,21 @@ test('explains when Appium 3 session discovery is disabled', async () => {
       error.message.includes('--allow-insecure=*:session_discovery'),
   );
 });
+
+test('session discovery forwards cancellation to the HTTP request', async () => {
+  const controller = new AbortController();
+  const pending = listRunningSessions(
+    'http://localhost',
+    (_, options) =>
+      new Promise((_, reject) => {
+        options.signal.addEventListener(
+          'abort',
+          () => reject(options.signal.reason),
+          { once: true },
+        );
+      }),
+    controller.signal,
+  );
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+});

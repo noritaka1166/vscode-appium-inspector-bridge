@@ -20,17 +20,22 @@ export function createSessionController({
   clipboardEnabled: () => boolean;
   appiumServer: Pick<AppiumServerController, 'sessionDiscovery' | 'manages'>;
   discoveryEnabled: () => boolean;
-  listRunningSessions: (url: string) => Promise<SessionReport>;
+  listRunningSessions: (
+    url: string,
+    signal: AbortSignal,
+  ) => Promise<SessionReport>;
   openTab: (url: string, options: InspectorOptions) => Promise<void>;
 }) {
   let sessionReport: SessionReport | undefined;
-  let sessionRequest = 0;
+  let sessionRequest: AbortController | undefined;
 
   async function loadSessions(
     serverUrl: string,
     background: boolean,
   ): Promise<void> {
-    const request = ++sessionRequest;
+    sessionRequest?.abort();
+    const request = new AbortController();
+    sessionRequest = request;
     if (!background) sessionReport = undefined;
     try {
       if (!vscode.workspace.isTrusted)
@@ -55,7 +60,7 @@ export function createSessionController({
                 'Enable session discovery in Settings and restart the server to list sessions.',
               ),
         );
-      const report = await listRunningSessions(serverUrl);
+      const report = await listRunningSessions(serverUrl, request.signal);
       if (request !== sessionRequest) return;
       sessionReport = report;
       post({ type: 'sessions', report, requestedUrl: serverUrl });
@@ -64,6 +69,8 @@ export function createSessionController({
       sessionReport = undefined;
       post({ type: 'sessionsFailed', requestedUrl: serverUrl });
       throw error;
+    } finally {
+      if (request === sessionRequest) sessionRequest = undefined;
     }
   }
 
@@ -146,7 +153,8 @@ export function createSessionController({
   }
 
   function invalidate() {
-    sessionRequest++;
+    sessionRequest?.abort();
+    sessionRequest = undefined;
     sessionReport = undefined;
   }
 

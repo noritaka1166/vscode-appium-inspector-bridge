@@ -1,4 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { probeServer, serverKey } from './connection';
 import {
   type AppiumRuntime,
@@ -26,6 +27,8 @@ type RuntimeResolver = () => Promise<AppiumRuntime | string>;
 export class AppiumServerController {
   private process: ChildProcessWithoutNullStreams | undefined;
   private discovery = false;
+  private readonly lifetime = new AbortController();
+  private stopping?: Promise<void>;
   private managedUrl: string | undefined;
 
   constructor(
@@ -53,11 +56,19 @@ export class AppiumServerController {
     return Boolean(this.process) && this.managedUrl === url;
   }
 
-  async isReachable(serverUrl: string): Promise<boolean> {
-    return probeServer(serverUrl, this.request);
+  async isReachable(serverUrl: string, signal?: AbortSignal): Promise<boolean> {
+    return probeServer(serverUrl, this.request, signal);
   }
 
-  async start(rawServerUrl: string, sessionDiscovery = false): Promise<void> {
+  async start(
+    rawServerUrl: string,
+    sessionDiscovery = false,
+    cancellation?: AbortSignal,
+  ): Promise<void> {
+    const signal = cancellation
+      ? AbortSignal.any([cancellation, this.lifetime.signal])
+      : this.lifetime.signal;
+    signal.throwIfAborted();
     if (this.process) {
       throw new Error(
         t(
@@ -68,7 +79,9 @@ export class AppiumServerController {
     }
     const serverUrl = serverKey(rawServerUrl);
     const url = new URL(serverUrl);
-    if (await this.isReachable(serverUrl)) {
+    const reachable = await this.isReachable(serverUrl, signal);
+    signal.throwIfAborted();
+    if (reachable) {
       throw new Error(
         t(
           '指定した URL ではすでに Appium Server が応答しています。既存のサーバーへ接続してください。',
@@ -99,6 +112,7 @@ export class AppiumServerController {
       ),
     );
     const runtime = await this.appiumRuntime();
+    signal.throwIfAborted();
     const invocation = commandInvocation(runtime.executable, args);
     const child = this.spawnProcess(invocation.command, invocation.args, {
       shell: false,
@@ -131,6 +145,7 @@ export class AppiumServerController {
       this.process = undefined;
       this.managedUrl = undefined;
       this.postState();
+      if (this.stopping) return;
       const detail = signal
         ? t(`シグナル ${signal}`, `signal ${signal}`)
         : t(`終了コード ${code ?? '不明'}`, `exit code ${code ?? 'unknown'}`);
@@ -144,7 +159,16 @@ export class AppiumServerController {
       });
     });
 
-    await this.waitForServer(serverUrl, child);
+    try {
+      await this.waitForServer(serverUrl, child, signal);
+      signal.throwIfAborted();
+    } catch (error) {
+      if (signal.aborted) {
+        if (this.process === child) await this.terminate(child);
+        signal.throwIfAborted();
+      }
+      throw error;
+    }
     this.postState();
     this.post({
       type: 'notice',
@@ -188,7 +212,12 @@ export class AppiumServerController {
   }
 
   dispose(): void {
-    this.process?.kill('SIGTERM');
+    void this.shutdown().catch(() => undefined);
+  }
+
+  async shutdown(): Promise<void> {
+    this.lifetime.abort();
+    if (this.process) await this.terminate(this.process);
   }
 
   private postState(): void {
@@ -217,7 +246,15 @@ export class AppiumServerController {
   }
 
   private terminate(child: ChildProcessWithoutNullStreams): Promise<void> {
+    if (this.stopping) return this.stopping;
     if (child.exitCode !== null) return Promise.resolve();
+    this.stopping = this.stopChild(child).finally(() => {
+      this.stopping = undefined;
+    });
+    return this.stopping;
+  }
+
+  private stopChild(child: ChildProcessWithoutNullStreams): Promise<void> {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         cleanup();
@@ -256,6 +293,7 @@ export class AppiumServerController {
   private async waitForServer(
     serverUrl: string,
     child: ChildProcessWithoutNullStreams,
+    signal: AbortSignal,
   ): Promise<void> {
     const timeoutAt = Date.now() + 15_000;
     while (Date.now() < timeoutAt) {
@@ -267,8 +305,10 @@ export class AppiumServerController {
           ),
         );
       }
-      if ((await this.isReachable(serverUrl)) && this.process === child) return;
-      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+      if ((await this.isReachable(serverUrl, signal)) && this.process === child)
+        return;
+      signal.throwIfAborted();
+      await delay(250, undefined, { signal });
     }
     if (this.process === child) {
       this.postState();

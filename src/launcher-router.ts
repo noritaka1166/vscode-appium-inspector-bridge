@@ -206,8 +206,12 @@ export function createLauncherRouter({
         return inspector.startOfficial(message.serverUrl);
       case 'openOfficial':
         return inspector.openTab(message.serverUrl);
+      case 'cancelStartup':
+        inspector.cancelStartup();
+        return;
       case 'stopServer':
-        return appiumServer.stop();
+        if (!inspector.cancelStartup()) await appiumServer.stop();
+        return;
       case 'showOutput':
         output.show(true);
         return;

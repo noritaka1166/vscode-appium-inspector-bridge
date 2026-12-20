@@ -92,6 +92,10 @@ Search for `Appium Inspector Bridge` in the Command Palette. **Setup Wizard** ch
 - Use **Select Device and Open**, **Switch Inspector Tab**, **Manage Server Profiles** or **Reconnect** to move between devices and servers.
 - Errors include recovery actions. **Export Redacted Logs** saves recent output from the current extension host. Review the file before sharing.
 
+### Cancel startup
+
+During preflight or while waiting for the server to respond, choose **Cancel Startup** in the sidebar or **Stop Server** in the Command Palette. If this launch created a process, the extension waits for it to exit. External servers remain running. Stopping an already running managed server still requires confirmation.
+
 ### Recovering from errors
 
 **Environment Check** also checks the device list and selected server port.

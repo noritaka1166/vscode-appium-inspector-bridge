@@ -55,7 +55,7 @@ export async function startInspectorProxy(
     delete headers.referer;
     delete headers['accept-encoding'];
     const failRelay = (): void => {
-      if (res.writableEnded) return;
+      if (res.destroyed || res.writableEnded) return;
       if (!res.headersSent) {
         res.writeHead(502);
         res.end(unavailableMessage);
@@ -84,6 +84,7 @@ export async function startInspectorProxy(
           const chunks: Buffer[] = [];
           incoming.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
           incoming.on('end', () => {
+            if (res.destroyed) return;
             const injection = `<script>${adapter.replace('__BRIDGE_TOKEN__', JSON.stringify(token))}</script>`;
             res.writeHead(200, responseHeaders);
             let html = Buffer.concat(chunks).toString('utf8');
@@ -102,7 +103,10 @@ export async function startInspectorProxy(
     );
     forward.once('error', failRelay);
     forward.setTimeout(180000, () => forward.destroy());
-    req.on('aborted', () => forward.destroy());
+    req.once('aborted', () => forward.destroy());
+    res.once('close', () => {
+      if (!res.writableFinished) forward.destroy();
+    });
     req.pipe(forward);
   });
   await new Promise<void>((resolve, reject) => {
@@ -116,8 +120,8 @@ export async function startInspectorProxy(
     url: new URL(`http://127.0.0.1:${address.port}/inspector`),
     token,
     close() {
-      server.closeAllConnections();
       server.close();
+      server.closeAllConnections();
     },
   };
 }

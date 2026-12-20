@@ -51,6 +51,10 @@ $('launch').onclick = () => send('startOfficial');
 $('open').onclick = () => send('openOfficial');
 $('reconnect').onclick = () => send('reconnect');
 $('install').onclick = () => send('installOfficial');
+$('cancel-startup').onclick = () => {
+  $('cancel-startup').disabled = true;
+  send('cancelStartup');
+};
 $('stop').onclick = () => send('stopServer');
 $('switch-tab').onclick = () => send('switchTab');
 $('export-logs').onclick = () => send('exportLogs');
@@ -321,6 +325,10 @@ const messageHandlers = {
   capabilitiesCopied: showCopied,
   connection: showConnection,
   environment: showEnvironment,
+  startupState: ({ active }) => {
+    $('cancel-startup').hidden = !active;
+    $('cancel-startup').disabled = false;
+  },
   loading: showLoading,
   server: showServer,
   notice: showNotice,

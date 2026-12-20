@@ -205,6 +205,21 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     console.log(
       'PASS occupied port offers a new port and cancellation keeps the original URL',
     );
+    await input.fill(`${serverUrl}/slow`);
+    await input.press('Tab');
+    await frame.locator('#launch').click();
+    await frame.locator('#cancel-startup').click({ timeout: 5000 });
+    await frame.locator('#loading').waitFor({ state: 'hidden', timeout: 5000 });
+    assert.match(
+      await frame.locator('#notice').innerText(),
+      /起動をキャンセル|Startup cancelled/,
+    );
+    assert.ok(await frame.locator('#launch').isEnabled());
+    await input.fill(serverUrl);
+    await input.press('Tab');
+    console.log(
+      'PASS cancellation releases the startup overlay during a slow status request',
+    );
     console.log('PASS sidebar rendering and connection message round trip');
   } finally {
     await browser.close();
@@ -219,6 +234,10 @@ async function main() {
   );
   let requestCount = 0;
   const server = http.createServer((request, response) => {
+    if (request.url === '/slow/status') {
+      // Leave the response pending until the client aborts its status check.
+      return;
+    }
     if (request.url === '/appium/sessions') {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(

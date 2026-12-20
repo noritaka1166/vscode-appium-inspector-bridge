@@ -92,3 +92,57 @@ test('managed server checks require the same status shape as monitoring', async 
     );
   }
 });
+
+test('shutdown during startup aborts status fetch and waits for exactly one process close', async () => {
+  const waiting = Promise.withResolvers();
+  let spawned = false,
+    kills = 0;
+  const child = Object.assign(new EventEmitter(), {
+    stdout: new EventEmitter(),
+    stderr: new EventEmitter(),
+    exitCode: null,
+    kill(signal) {
+      assert.equal(signal, 'SIGTERM');
+      kills++;
+      return true;
+    },
+  });
+  const controller = new AppiumServerController(
+    { appendLine() {} },
+    () => {},
+    async () => 'appium',
+    () => {
+      spawned = true;
+      return child;
+    },
+    undefined,
+    async (_, options) => {
+      if (!spawned) return { ok: false };
+      waiting.resolve(options.signal);
+      return new Promise((_, reject) =>
+        options.signal.addEventListener(
+          'abort',
+          () => reject(options.signal.reason),
+          { once: true },
+        ),
+      );
+    },
+  );
+  const starting = assert.rejects(controller.start('http://localhost'), {
+    name: 'AbortError',
+  });
+  const signal = await waiting.promise;
+  let finished = false;
+  controller.dispose();
+  const closing = controller.shutdown().then(() => {
+    finished = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(signal.aborted, true);
+  assert.equal(finished, false);
+  assert.equal(kills, 1);
+  child.emit('close', null, 'SIGTERM');
+  await Promise.all([starting, closing]);
+  assert.equal(controller.isRunning, false);
+  assert.equal(finished, true);
+});

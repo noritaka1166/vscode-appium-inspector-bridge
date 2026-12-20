@@ -53,6 +53,7 @@ export interface InspectorPanelDependencies {
 
 /** Owns Inspector editor tabs, relays, clipboard bridge, and persisted Inspector settings. */
 export class InspectorPanelManager implements vscode.Disposable {
+  private disposed = false;
   private readonly panels = new Map<vscode.WebviewPanel, InspectorPanelState>();
 
   constructor(
@@ -196,6 +197,10 @@ export class InspectorPanelManager implements vscode.Disposable {
         ),
       'Could not connect to Appium Server.',
     );
+    if (this.disposed) {
+      relay.close();
+      return;
+    }
     let created: vscode.WebviewPanel | undefined;
     try {
       const display = device ? `${device.platform} · ${device.name}` : label;
@@ -268,6 +273,7 @@ export class InspectorPanelManager implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const { relay } of this.panels.values()) relay.close();
     this.panels.clear();
   }

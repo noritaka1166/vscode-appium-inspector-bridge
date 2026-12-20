@@ -435,7 +435,7 @@ export function launcherHtml(
       <p id="notice" role="status"></p>
       <div id="recovery"></div>
     </main>
-    <div id="loading" hidden role="status"><span id="loading-label">${text.working}</span></div>
+    <div id="loading" hidden role="status"><div><span id="loading-label">${text.working}</span><button id="cancel-startup" hidden>${ja ? '起動をキャンセル' : 'Cancel Startup'}</button></div></div>
     <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>
     <script nonce="${nonce}" src="${script}"></script>
   </body>

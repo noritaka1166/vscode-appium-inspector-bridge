@@ -23,6 +23,7 @@ export const launcherMessageTypes = [
   'checkEnvironment',
   'ready',
   'stopServer',
+  'cancelStartup',
   'pollDevices',
   'switchTab',
   'exportLogs',
@@ -129,6 +130,7 @@ export function parseLauncherMessage(
     case 'checkEnvironment':
     case 'listDevices':
     case 'ready':
+    case 'cancelStartup':
     case 'stopServer':
     case 'storageSettings':
     case 'clearAllSettings':
