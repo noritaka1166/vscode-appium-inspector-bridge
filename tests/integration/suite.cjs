@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { existsSync } = require('node:fs');
 const fs = require('node:fs/promises');
+const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const vscode = require('vscode');
 const manifest = require('../../package.json');
@@ -28,7 +29,20 @@ async function verifyAndCloseInspectorTabs() {
   assert.ok(await vscode.window.tabGroups.close(tabs));
 }
 
+// The UI tests inject their own device reports. Keep automatic discovery
+// from starting a persistent adb server in the temporary test workspace.
+function isolateAndroidTools() {
+  const adb = process.platform === 'win32' ? 'adb.exe' : 'adb';
+  delete process.env.ANDROID_HOME;
+  delete process.env.ANDROID_SDK_ROOT;
+  process.env.PATH = (process.env.PATH ?? '')
+    .split(path.delimiter)
+    .filter((dir) => !existsSync(path.join(dir, adb)))
+    .join(path.delimiter);
+}
+
 async function run() {
+  isolateAndroidTools();
   const extension = vscode.extensions.getExtension(
     `${manifest.publisher}.${manifest.name}`,
   );

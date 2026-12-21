@@ -43,6 +43,27 @@ async function findSidebar(browser, deadline, signal) {
   throw new Error('Sidebar webview was not rendered');
 }
 
+async function focusWorkbench(browser, page) {
+  await page.bringToFront();
+  // CDP can select the page without activating the macOS application.
+  if (process.platform === 'darwin') {
+    const cdp = await browser.newBrowserCDPSession();
+    const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+    await cdp.detach();
+    const pid = processInfo.find((process) => process.type === 'browser')?.id;
+    assert.ok(Number.isSafeInteger(pid) && pid > 0);
+    require('node:child_process').execFileSync('/usr/bin/osascript', [
+      '-l',
+      'JavaScript',
+      '-e',
+      `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}).activateWithOptions(2)`,
+    ]);
+  }
+  await page.waitForFunction(() => document.hasFocus(), null, {
+    timeout: 5000,
+  });
+}
+
 async function verifySidebar(port, readyFile, serverUrl, signal) {
   const deadline = Date.now() + 60000;
   while (!fs.existsSync(readyFile)) {
@@ -65,7 +86,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     throw new Error('Could not connect to VS Code browser debugging');
   try {
     const frame = await findSidebar(browser, deadline, signal);
-    await frame.page().bringToFront();
+    await focusWorkbench(browser, frame.page());
     const input = frame.locator('#server-url');
     assert.ok(await frame.locator('#connect-device').isVisible());
     assert.ok(await input.isHidden());
@@ -284,29 +305,12 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     assert.match(await session.getAttribute('aria-label'), /phone-1/);
     const auto = frame.locator('#auto-sessions');
     assert.equal(await auto.isChecked(), false);
-    await frame.page().bringToFront();
+    await focusWorkbench(browser, frame.page());
     await frame.waitForFunction(
       () => !document.hidden && !document.querySelector('main').inert,
       null,
       { timeout: 5000 },
     );
-    // CDP can select the page without activating the macOS application.
-    if (process.platform === 'darwin') {
-      const cdp = await browser.newBrowserCDPSession();
-      const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
-      await cdp.detach();
-      const pid = processInfo.find((process) => process.type === 'browser')?.id;
-      assert.ok(Number.isSafeInteger(pid) && pid > 0);
-      require('node:child_process').execFileSync('/usr/bin/osascript', [
-        '-l',
-        'JavaScript',
-        '-e',
-        `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}).activateWithOptions(2)`,
-      ]);
-    }
-    await frame.page().waitForFunction(() => document.hasFocus(), null, {
-      timeout: 5000,
-    });
     await auto.check();
     await frame
       .locator('#session-list strong')
@@ -398,11 +402,32 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
   }
 }
 
+async function cleanupTestDirectory(temp, runnerTemp) {
+  try {
+    await fs.promises.rm(temp, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
+  } catch (error) {
+    // On hosted Windows runners a VS Code helper can outlive the main process.
+    // Only defer lock errors for files in the job's disposable temp directory.
+    if (!runnerTemp || !['EPERM', 'EBUSY'].includes(error.code)) throw error;
+    console.warn(
+      `::warning::Temporary VS Code files remain locked (${error.code}). Deferring cleanup to the runner.`,
+    );
+  }
+}
+
 async function main() {
+  const runnerTemp =
+    process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true'
+      ? process.env.RUNNER_TEMP
+      : undefined;
+  const base = process.platform === 'darwin' ? '/tmp' : os.tmpdir();
   const temp = fs.realpathSync.native(
-    fs.mkdtempSync(
-      path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'aib-'),
-    ),
+    fs.mkdtempSync(path.join(runnerTemp || base, 'aib-')),
   );
   let requestCount = 0;
   let inspectorEnabled = false;
@@ -499,7 +524,7 @@ async function main() {
     if (uiError) throw uiError;
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
+    await cleanupTestDirectory(temp, runnerTemp);
   }
 }
 
