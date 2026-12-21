@@ -53,7 +53,7 @@ export async function readForegroundApp(
   device: Device,
   run: DeviceRunner,
 ): Promise<AndroidApp> {
-  if (device.platform !== 'Android')
+  if (device.platform !== 'Android' || device.avd)
     throw new Error(
       t('Android 端末を選択してください。', 'Select an Android device.'),
     );

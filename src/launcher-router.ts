@@ -218,6 +218,13 @@ export function createLauncherRouter({
         );
       case 'attachSession':
         return sessions.attachSession(message);
+      case 'connectDevice':
+        return inspector.launch({
+          serverUrl: message.serverUrl,
+          deviceId: message.deviceId,
+          serverOnly: false,
+          autoStart: true,
+        });
       case 'openDevice':
         return inspector.startOfficial(
           message.serverUrl,

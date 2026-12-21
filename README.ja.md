@@ -51,7 +51,7 @@ PATH 上の OpenSSH、SSH ポート 22、known_hosts に登録済みの確認済
 ### Android
 
 - `adb` を含むAndroid SDK Platform-Tools。`adb` をPATHへ設定するか、`ANDROID_HOME` / `ANDROID_SDK_ROOT` を設定してください。
-- 接続済みのAndroid端末、または起動中のAndroidエミュレーター。
+- 接続済みのAndroid端末、または作成済みのAndroid仮想端末（AVD）。
 - UiAutomator2ドライバー: `appium driver install uiautomator2`
 
 ### iOS
@@ -136,6 +136,10 @@ VS Code ウィンドウがフォーカスを失うと、接続確認は60秒間�
 
 **Devices & Capabilities / 端末・Capabilities** で端末一覧を更新し、端末を選ぶと `platformName`、`appium:automationName`、`appium:udid`、`appium:deviceName` を含むJSONを生成できます。
 
+Android SDK の `emulator -list-avds` が利用できる場合、停止中の仮想端末（AVD）も表示します。接続状態を確認できない場合は「状態不明」と表示します。未接続の AVD では `appium:udid` の代わりに `appium:avd` を生成します。端末一覧の更新や選択だけでは起動しません。
+
+**端末を起動して接続** を押すと、選択した Android 仮想端末または iOS シミュレーターの起動を最大180秒待ち、必要に応じて Appium Server を起動して、公式 Inspector でセッションを自動開始します。Android 実機は電源を入れて USB デバッグを許可しておいてください。キャンセルしても起動済みの端末は停止しません。
+
 Android 端末またはエミュレーターで対象アプリを前面に表示し、サイドバーでその端末を選んで **現在のアプリを取得** を押します。選択した端末にだけ adb で問い合わせ、`appium:appPackage` と `appium:appActivity` を JSON に追加します。取得だけでは Server やセッションは起動しません。
 
 アプリや画面を切り替えたら、もう一度取得してください。**アプリ情報をクリア** で端末情報だけに戻せます。現在の Activity が直接起動できない場合は、Inspector でアプリの起動用 Activity に変更してください。
@@ -145,7 +149,7 @@ Android 端末またはエミュレーターで対象アプリを前面に表示
 - Android: `appium:app`、`appium:appPackage`、`appium:appActivity`
 - iOS: `appium:app` または `appium:bundleId`
 
-Androidは `adb devices -l`、iOSシミュレーターはmacOSの `xcrun simctl` を使います。この機能が端末を起動したり、アプリをインストールしたりすることはありません。
+Androidは `adb devices -l`、iOSシミュレーターはmacOSの `xcrun simctl` を使います。一覧の更新が端末を起動したり、アプリをインストールしたりすることはありません。
 
 ## Capabilities の検証
 

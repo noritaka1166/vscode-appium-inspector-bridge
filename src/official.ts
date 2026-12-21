@@ -290,7 +290,7 @@ export function launcherHtml(
         autoRefresh: '10秒ごとに更新',
         refreshSessions: 'セッション一覧を更新',
         deviceHelp:
-          'ローカル端末を選んでJSONを生成します。端末の自動起動は行いません。',
+          'ローカル端末を選んでJSONを生成します。「端末を起動して接続」でセッションを開始します。',
         refresh: '端末一覧を更新',
         device: '端末',
         update: '端末一覧を更新してください',
@@ -325,7 +325,7 @@ export function launcherHtml(
         autoRefresh: 'Refresh every 10 seconds',
         refreshSessions: 'Refresh Sessions',
         deviceHelp:
-          'Generate JSON from a local device. This does not start devices.',
+          'Generate JSON from a local device. Choose Start Device and Connect to start a session.',
         refresh: 'Refresh Devices',
         device: 'Device',
         update: 'Refresh devices first',
@@ -404,6 +404,7 @@ export function launcherHtml(
         <label>${labels.device}<select id="device-select" aria-describedby="device-notes" disabled><option value="">${labels.update}</option></select></label>
         <button id="detect-app" hidden>${localize('現在のアプリを取得', 'Detect Current App')}</button>
         <button id="clear-app" hidden>${localize('アプリ情報をクリア', 'Clear App Details')}</button>
+        <button id="connect-device" disabled>${localize('端末を起動して接続', 'Start Device and Connect')}</button>
         <button id="open-device" disabled>${labels.openDevice}</button>
         <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
         <p id="device-validation" class="validation" role="status"></p>

@@ -12,6 +12,7 @@ export interface Device {
   name: string;
   state: string;
   booted?: boolean;
+  avd?: string;
   foregroundApp?: AndroidApp;
 }
 export interface DeviceReport {
@@ -24,7 +25,7 @@ export interface DeviceReport {
 }
 export type DeviceRunner = (command: string, args: string[]) => Promise<string>;
 
-const runDeviceCommand: DeviceRunner = (command, args) =>
+export const runDeviceCommand: DeviceRunner = (command, args) =>
   new Promise((resolve, reject) => {
     const run = (file: string, fallback?: string): void => {
       execFile(
@@ -58,13 +59,25 @@ const runDeviceCommand: DeviceRunner = (command, args) =>
       );
     };
     const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT;
-    let adbPath: string | undefined;
+    let fallbackPath: string | undefined;
     if (command === 'adb' && sdk) {
       const executable = nodePlatform === 'win32' ? 'adb.exe' : 'adb';
-      adbPath = join(sdk, 'platform-tools', executable);
+      fallbackPath = join(sdk, 'platform-tools', executable);
     }
-    run(command, adbPath);
+    if (command === 'emulator') fallbackPath = emulatorPath();
+    run(command, fallbackPath);
   });
+
+export function emulatorPath() {
+  const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT;
+  return sdk
+    ? join(
+        sdk,
+        'emulator',
+        nodePlatform === 'win32' ? 'emulator.exe' : 'emulator',
+      )
+    : undefined;
+}
 
 export function parseAndroid(output: string): DeviceReport {
   const devices: Device[] = [],
@@ -209,6 +222,57 @@ export function parseSimulators(output: string): DeviceReport {
   return { devices, notes: [] };
 }
 
+async function addVirtualDevices(report: DeviceReport, run: DeviceRunner) {
+  let output: string;
+  try {
+    output = await run('emulator', ['-list-avds']);
+  } catch {
+    // The emulator SDK package is optional for physical devices.
+    return;
+  }
+  const names = new Set(
+    output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((name) => /^[\w.-]+$/.test(name)),
+  );
+  if (!names.size) return;
+  let uncertain = report.androidFailed || Boolean(report.offline);
+  await Promise.all(
+    report.devices
+      .filter((d) => /^emulator-\d+$/.test(d.udid))
+      .map(async (device) => {
+        try {
+          const result = await run('adb', [
+            '-s',
+            device.udid,
+            'emu',
+            'avd',
+            'name',
+          ]);
+          const name = result.trim().split(/\r?\n/)[0];
+          if (!name || name === 'OK' || name.startsWith('KO:'))
+            uncertain = true;
+          else names.delete(name);
+        } catch {
+          uncertain = true;
+        }
+      }),
+  );
+  for (const name of names) {
+    report.devices.push({
+      id: `AVD:${name}`,
+      platform: 'Android',
+      name,
+      avd: name,
+      udid: '',
+      state: uncertain
+        ? t('エミュレーター・状態不明', 'Emulator · unknown')
+        : t('エミュレーター・停止中', 'Emulator · stopped'),
+    });
+  }
+}
+
 export async function listDevices(
   run: DeviceRunner = runDeviceCommand,
   platform = nodePlatform,
@@ -268,6 +332,7 @@ export async function listDevices(
     }
   };
   const reports = await Promise.all([android(), ios()]);
+  await addVirtualDevices(reports[0], run);
   return {
     issue: reports[0].issue,
     offline: reports[0].offline,
@@ -287,7 +352,9 @@ export function deviceCapabilities(device: Device) {
     platformName: device.platform,
     'appium:automationName':
       device.platform === 'Android' ? 'UiAutomator2' : 'XCUITest',
-    'appium:udid': device.udid,
+    ...(device.avd
+      ? { 'appium:avd': device.avd }
+      : { 'appium:udid': device.udid }),
     'appium:deviceName': device.name,
     ...(device.platform === 'Android' && device.foregroundApp
       ? {

@@ -26,6 +26,7 @@ export interface InspectorOptions {
   attachSessionId?: string;
   label?: string;
   device?: Device;
+  autoStart?: boolean;
   tunnel?: import('./ssh-tunnel').Tunnel;
   restore?: { panel: vscode.WebviewPanel; id: string; active: () => boolean };
 }
@@ -149,7 +150,14 @@ export class InspectorPanelManager implements vscode.Disposable {
   async open(
     upstream: URL,
     normalizedServerUrl: string,
-    { attachSessionId, device, label, restore, tunnel }: InspectorOptions = {},
+    {
+      attachSessionId,
+      device,
+      label,
+      restore,
+      tunnel,
+      autoStart,
+    }: InspectorOptions = {},
   ): Promise<void> {
     const language = this.dependencies.language.toLowerCase().startsWith('ja')
       ? 'ja'
@@ -191,11 +199,15 @@ export class InspectorPanelManager implements vscode.Disposable {
     let values = attachSessionId
       ? withAttachServer(loaded.values, normalizedServerUrl)
       : loaded.values;
+    // Only the first Inspector document may start a session.
+    let pendingStart = autoStart;
     const relay = await this.dependencies.startProxy(
       upstream,
       adapter,
-      (token) =>
-        storageAdapter.replace('__INSPECTOR_STORAGE__', () =>
+      (token) => {
+        const start = pendingStart;
+        pendingStart = false;
+        return storageAdapter.replace('__INSPECTOR_STORAGE__', () =>
           JSON.stringify({
             token,
             keys: loaded.keys,
@@ -204,13 +216,15 @@ export class InspectorPanelManager implements vscode.Disposable {
             device: device
               ? {
                   caps: deviceCapabilities(device),
+                  autoStart: start,
                   path: new URL(normalizedServerUrl).pathname,
                 }
               : undefined,
             upstreamHostname: upstream.hostname,
             upstreamPort: upstream.port || '80',
           }).replaceAll('<', String.raw`\u003c`),
-        ),
+        );
+      },
       'Could not connect to Appium Server.',
       Boolean(tunnel),
     );

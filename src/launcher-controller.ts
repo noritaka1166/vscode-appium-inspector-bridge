@@ -77,6 +77,7 @@ export class LauncherController {
       case 'retryStartup':
       case 'startServer':
       case 'selectDevice':
+      case 'connectDevice':
       case 'openDevice':
       case 'startOfficial':
         return 'startOfficial';
@@ -137,6 +138,7 @@ export function getLoadingLabel(message: LauncherMessage): string | undefined {
       return t('Appium 3 をインストールしています…', 'Installing Appium 3…');
     case 'showDriverGuide':
       return t('ドライバーを確認しています…', 'Preparing driver options…');
+    case 'connectDevice':
     case 'openDevice':
     case 'startOfficial':
       return t(

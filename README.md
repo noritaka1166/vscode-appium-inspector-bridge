@@ -51,7 +51,7 @@ In a trusted workspace, the extension first looks for `node_modules/.bin/appium`
 ### Android
 
 - Android SDK Platform-Tools, including `adb` on `PATH` (or configured with `ANDROID_HOME` / `ANDROID_SDK_ROOT`).
-- A connected Android device or a running Android emulator.
+- A connected Android device or a configured Android virtual device (AVD).
 - The UiAutomator2 driver: `appium driver install uiautomator2`.
 
 ### iOS
@@ -134,7 +134,11 @@ During preflight or while waiting for the server to respond, choose **Cancel Sta
 
 In trusted workspaces, the device list refreshes every five seconds while its section is visible. Uncheck the refresh option to pause. Disconnecting the selected device clears the selection and JSON preview.
 
-Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists ready Android devices and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
+Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists connected Android devices, configured Android virtual devices (AVDs), and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
+
+When the Android SDK command `emulator -list-avds` is available, the list includes stopped AVDs. Unverified states appear as unknown. Unconnected AVDs use `appium:avd` instead of `appium:udid`. Refreshing or selecting a device does not start it.
+
+Choose **Start Device and Connect** to boot the selected Android emulator or iOS simulator, wait up to 180 seconds for readiness, start Appium Server if needed, and automatically start a session in the official Inspector. Physical Android devices must already be powered on and authorized for debugging. Cancelling does not shut down a started device.
 
 On an Android device or emulator, bring the target app to the foreground. Select that device in the sidebar and choose **Detect Current App**. The extension queries only the selected device through adb and adds `appium:appPackage` and `appium:appActivity` to the JSON preview. Detection does not start a server or session.
 
@@ -145,7 +149,7 @@ Choose **Open Inspector for Selected Device** to start Appium Server if needed a
 - Android: `appium:app`, `appium:appPackage`, and `appium:appActivity`
 - iOS: `appium:app` or `appium:bundleId`
 
-Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT` if needed. iOS simulator listing uses `xcrun simctl` on macOS. No device is started and no application is installed by this feature.
+Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT` if needed. iOS simulator listing uses `xcrun simctl` on macOS. Refreshing the list does not start devices or install apps.
 
 ## Validate capabilities
 

@@ -424,3 +424,16 @@ test('shared storage notifications invalidate only affected editors before savin
   remote.dispose();
   assert.equal(listener, undefined);
 });
+
+test('explicit device connection enables official Inspector autoStart', () => {
+  const { pageUrl } = frame({}, '51234', {
+    path: '/',
+    autoStart: true,
+    caps: { 'appium:udid': 'emulator-5556' },
+  });
+  assert.equal(pageUrl.searchParams.get('autoStart'), '1');
+  assert.equal(
+    JSON.parse(pageUrl.searchParams.get('state')).caps[0].value,
+    'emulator-5556',
+  );
+});

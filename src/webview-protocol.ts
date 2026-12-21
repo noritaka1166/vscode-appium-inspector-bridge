@@ -11,6 +11,7 @@ export const launcherMessageTypes = [
   'detectApp',
   'deviceCapabilities',
   'copyCapabilities',
+  'connectDevice',
   'openDevice',
   'listDevices',
   'listSessions',
@@ -68,7 +69,11 @@ type AttachMessageType = Extract<LauncherMessageType, 'attachSession'>;
 
 export type LauncherMessage =
   | { type: 'startServer' | 'selectDevice'; serverUrl: string }
-  | { type: 'openDevice'; deviceId: string; serverUrl: string }
+  | {
+      type: 'connectDevice' | 'openDevice';
+      deviceId: string;
+      serverUrl: string;
+    }
   | { type: 'savePreset'; serverUrl: string; text: string }
   | { type: 'validateCapabilities'; text: string; revision: number }
   | { type: 'detectApp'; deviceId: string }
@@ -84,6 +89,7 @@ export type LauncherMessage =
         | DeviceMessageType
         | ServerMessageType
         | AttachMessageType
+        | 'connectDevice'
         | 'openDevice'
       >;
     };
@@ -119,6 +125,7 @@ export function parseLauncherMessage(
         Number.isSafeInteger(value.revision)
         ? { type: value.type, text: value.text, revision: value.revision }
         : undefined;
+    case 'connectDevice':
     case 'openDevice':
     case 'detectApp':
     case 'deviceCapabilities':
@@ -177,12 +184,18 @@ export function parseLauncherMessage(
 }
 
 function parseDeviceMessage(
-  type: 'openDevice' | 'detectApp' | 'deviceCapabilities' | 'copyCapabilities',
+  type:
+    | 'connectDevice'
+    | 'openDevice'
+    | 'detectApp'
+    | 'deviceCapabilities'
+    | 'copyCapabilities',
   value: Record<string, unknown>,
 ): LauncherMessage | undefined {
   const deviceId = nonEmptyString(value, 'deviceId');
   if (!deviceId) return undefined;
-  if (type !== 'openDevice') return { type, deviceId };
+  if (type !== 'connectDevice' && type !== 'openDevice')
+    return { type, deviceId };
   const serverUrl = nonEmptyString(value, 'serverUrl');
   return serverUrl ? { type, deviceId, serverUrl } : undefined;
 }

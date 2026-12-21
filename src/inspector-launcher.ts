@@ -6,6 +6,7 @@ import {
   probeServer,
   serverKey,
 } from './connection';
+import { prepareDevice } from './device-start';
 import type { Device } from './devices';
 import type { EnvironmentReport } from './environment';
 import { SetupRequired } from './experience';
@@ -74,6 +75,7 @@ export function createInspectorLauncher({
     serverUrl: string;
     serverOnly: boolean;
     deviceId?: string;
+    autoStart?: boolean;
   }
   let failedLaunch:
     | (LaunchRequest & { reason: StartupError['reason'] })
@@ -153,13 +155,21 @@ export function createInspectorLauncher({
   async function launch(request: LaunchRequest) {
     failedLaunch = undefined;
     const { serverUrl, deviceId, serverOnly } = request;
-    const device = deviceId ? selectedDevice(deviceId) : undefined;
+    let device = deviceId ? selectedDevice(deviceId) : undefined;
     if (startup || lifetime.signal.aborted) return;
     const selection = currentUrl;
     startup = new AbortController();
     const { signal } = startup;
     publishStartup();
     try {
+      if (request.autoStart && device) {
+        serverKey(serverUrl);
+        progress(
+          t('端末の起動完了を待っています…', 'Waiting for device startup…'),
+        );
+        device = await prepareDevice(device, signal);
+        signal.throwIfAborted();
+      }
       await ensureServer(serverUrl, signal);
       signal.throwIfAborted();
     } catch (error) {
@@ -179,7 +189,8 @@ export function createInspectorLauncher({
       startup = undefined;
       publishStartup();
     }
-    if (!serverOnly) return openOfficial(serverUrl, { device });
+    if (!serverOnly)
+      return openOfficial(serverUrl, { device, autoStart: request.autoStart });
     void vscode.window.showInformationMessage(
       t('Appium Server に接続しました。', 'Connected to Appium Server.'),
     );

@@ -181,6 +181,7 @@ export function recoveryActions(
       ];
     case 'selectDevice':
     case 'listDevices':
+    case 'connectDevice':
     case 'openDevice':
     case 'detectApp':
     case 'deviceCapabilities':

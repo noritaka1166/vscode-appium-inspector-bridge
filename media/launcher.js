@@ -136,17 +136,19 @@ $('clear-app').onclick = () =>
   send('deviceCapabilities', { deviceId: $('device-select').value });
 $('device-select').onchange = () => {
   $('detect-app').hidden =
-    $('device-select').selectedOptions[0]?.dataset.platform !== 'Android';
+    $('device-select').selectedOptions[0]?.dataset.canDetect !== 'true';
   resetCopyFeedback();
   $('clear-app').hidden = true;
   $('device-caps').value = '';
   $('device-validation').textContent = '';
   $('device-preset').disabled = true;
   $('copy-caps').disabled = true;
-  $('open-device').disabled = true;
+  $('connect-device').disabled = $('open-device').disabled = true;
   if ($('device-select').value)
     send('deviceCapabilities', { deviceId: $('device-select').value });
 };
+$('connect-device').onclick = () =>
+  send('connectDevice', { deviceId: $('device-select').value });
 $('open-device').onclick = () =>
   send('openDevice', { deviceId: $('device-select').value });
 $('copy-caps').onclick = () =>
@@ -180,8 +182,10 @@ function showDevices(data) {
   for (const device of data.report.devices) {
     const option = document.createElement('option');
     option.value = device.id;
-    option.dataset.platform = device.platform;
-    option.textContent = `${device.platform} · ${device.name} · ${device.state} · ${device.udid}`;
+    option.dataset.canDetect = String(
+      device.platform === 'Android' && !device.avd,
+    );
+    option.textContent = `${device.platform} · ${device.name} · ${device.state}${device.udid ? ` · ${device.udid}` : ''}`;
     select.append(option);
   }
   select.disabled = !data.report.devices.length;
@@ -192,7 +196,7 @@ function showDevices(data) {
   ) {
     select.value = selected;
     $('detect-app').hidden =
-      select.selectedOptions[0]?.dataset.platform !== 'Android';
+      select.selectedOptions[0]?.dataset.canDetect !== 'true';
     return;
   }
   $('detect-app').hidden = true;
@@ -201,7 +205,7 @@ function showDevices(data) {
   $('device-validation').textContent = '';
   $('device-preset').disabled = true;
   $('copy-caps').disabled = true;
-  $('open-device').disabled = true;
+  $('connect-device').disabled = $('open-device').disabled = true;
 }
 
 let revision = 0;
@@ -231,7 +235,8 @@ $('clear-validation').onclick = () => {
 function showCapabilities(data) {
   if (data.deviceId !== $('device-select').value) return;
   showValidation($('device-validation'), data.validation);
-  $('open-device').disabled = !data.validation.valid;
+  $('connect-device').disabled = $('open-device').disabled =
+    !data.validation.valid;
   resetCopyFeedback();
   $('clear-app').hidden = !data.hasApp;
   $('device-caps').value = data.text;

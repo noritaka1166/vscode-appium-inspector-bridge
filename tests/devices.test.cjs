@@ -117,3 +117,104 @@ test('Android recovery distinguishes unauthorized devices, missing adb and other
     assert.equal(report.issue, code === 'ENOENT' ? 'checkSdk' : undefined);
   }
 });
+
+test('lists stopped AVDs once and excludes connected emulator names', async () => {
+  const report = await listDevices(async (cmd, args) => {
+    if (cmd === 'emulator') return 'Pixel_7\r\nMedium_Phone\r\nPixel_7\r\n';
+    if (args[0] === 'devices')
+      return 'List of devices attached\nemulator-5554 device model:SDK\n';
+    assert.deepEqual(args, ['-s', 'emulator-5554', 'emu', 'avd', 'name']);
+    return 'Medium_Phone\r\nOK\r\n';
+  }, 'linux');
+  assert.equal(report.devices.length, 2);
+  const avd = report.devices[1];
+  assert.match(avd.state, /停止中|stopped/);
+  const caps = JSON.parse(capabilitiesFor(avd));
+  assert.equal(caps['appium:avd'], 'Pixel_7');
+  assert.ok(!('appium:udid' in caps));
+});
+
+test('AVDs remain visible with unknown state when adb fails', async () => {
+  const report = await listDevices(async (cmd) => {
+    if (cmd === 'emulator') return 'Pixel_7';
+    throw Error('missing adb');
+  }, 'linux');
+  assert.match(report.devices[0].state, /状態不明|unknown/);
+  assert.equal(report.androidFailed, true);
+});
+
+const { prepareDevice } = require('../out/device-start');
+const avd = {
+  id: 'AVD:Pixel',
+  platform: 'Android',
+  name: 'Pixel',
+  avd: 'Pixel',
+  udid: '',
+};
+
+test('startup waits for the selected AVD and uses its serial even with other devices', async () => {
+  let starts = 0;
+  const commands = {
+    async startEmulator(name) {
+      assert.equal(name, 'Pixel');
+      starts++;
+    },
+    async run(cmd, args) {
+      assert.equal(cmd, 'adb');
+      if (args[0] === 'devices')
+        return (
+          'List of devices attached\nemulator-5554 device\n' +
+          (starts ? 'emulator-5556 device\n' : '')
+        );
+      if (args[2] === 'emu')
+        return args[1] === 'emulator-5554' ? 'Other\nOK' : 'Pixel\nOK';
+      assert.deepEqual(args, [
+        '-s',
+        'emulator-5556',
+        'shell',
+        'getprop',
+        'sys.boot_completed',
+      ]);
+      return '1\n';
+    },
+  };
+  for (let i = 0; i < 2; i++) {
+    const ready = await prepareDevice(
+      avd,
+      new AbortController().signal,
+      commands,
+    );
+    const caps = JSON.parse(capabilitiesFor(ready));
+    assert.equal(caps['appium:udid'], 'emulator-5556');
+    assert.ok(!('appium:avd' in caps));
+  }
+  assert.equal(starts, 1);
+});
+
+test('cancelling during boot prevents device readiness', async () => {
+  const controller = new AbortController();
+  await assert.rejects(
+    prepareDevice(
+      { ...avd, avd: undefined, udid: 'emulator-5554' },
+      controller.signal,
+      {
+        async run() {
+          controller.abort();
+          return '0';
+        },
+      },
+    ),
+    { name: 'AbortError' },
+  );
+});
+
+test('iOS waits for bootstatus on the selected simulator', async () => {
+  const device = { platform: 'iOS', udid: 'test', booted: false };
+  const ready = await prepareDevice(device, new AbortController().signal, {
+    async bootSimulator(id, signal) {
+      assert.equal(id, 'test');
+      assert.equal(signal.aborted, false);
+    },
+  });
+  assert.equal(ready.booted, true);
+});

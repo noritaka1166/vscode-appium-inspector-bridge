@@ -42,7 +42,9 @@ function errors(log: string) {
 }
 
 function deviceSummary(report: DeviceReport) {
-  const android = report.devices.filter((d) => d.platform === 'Android');
+  const android = report.devices.filter(
+    (d) => d.platform === 'Android' && !d.avd,
+  );
   const emulators = android.filter((d) =>
     d.udid.startsWith('emulator-'),
   ).length;

@@ -37,8 +37,8 @@ export function createDeviceController({
     if (!vscode.workspace.isTrusted)
       throw new Error(
         t(
-          '端末一覧の取得には adb / xcrun を実行します。ワークスペースを信頼してから実行してください。',
-          'Trust this workspace before listing devices with adb or xcrun.',
+          '端末一覧の取得には adb / emulator / xcrun を実行します。ワークスペースを信頼してから実行してください。',
+          'Trust this workspace before listing devices with adb, emulator or xcrun.',
         ),
       );
     scanning ??= scan(background).finally(() => {
@@ -88,7 +88,7 @@ export function createDeviceController({
 
   async function detectApp(deviceId: string) {
     const device = selectedDevice(deviceId);
-    if (device.platform !== 'Android')
+    if (device.platform !== 'Android' || device.avd)
       throw new Error(
         t('Android 端末を選択してください。', 'Select an Android device.'),
       );

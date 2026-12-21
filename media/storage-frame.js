@@ -7,9 +7,11 @@
   const parentOrigin = globalThis.document?.referrer
     ? new URL(globalThis.document.referrer).origin
     : '*';
-  // Supply the official Inspector builder state locally, without a navigation or session start.
+  // Supply the official Inspector builder state locally, without a navigation.
   if (config.device) {
     const url = new URL(location.href);
+    if (config.device.autoStart) url.searchParams.set('autoStart', '1');
+    else url.searchParams.delete('autoStart');
     url.searchParams.set(
       'state',
       JSON.stringify({
