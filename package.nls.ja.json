@@ -5,7 +5,7 @@
   "configuration.storage.restoreTabs": "VS Code 再起動後、信頼済みワークスペースで Inspector タブを復元します。Server とセッションは自動起動しません。設定変更後はタブを開き直してください。",
   "configuration.storage.temporaryMode": "Inspectorの保存設定を読み書きせずにタブを開きます。変更後はInspectorを開き直してください。",
   "extension.displayName": "Appium Inspector Bridge",
-  "extension.description": "公式 Appium Inspector をVS Code内で使う非公式ブリッジ。Android／iOSセッションの確認、ローカルAppium起動、Capabilities作成を支援します。",
+  "extension.description": "VS Code で公式 Appium Inspector を使える非公式拡張機能です。Android エミュレーターや iOS シミュレーターを起動し、セッションの開始や既存セッションへの接続ができます。",
   "viewsContainer.title": "Appium Inspector Bridge",
   "view.inspector.name": "インスペクター",
   "command.paste.title": "Appium Inspector Bridge: 貼り付け",

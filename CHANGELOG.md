@@ -6,9 +6,27 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Open a prefilled Inspector tab from a device and show platform and device names on device and Attach tabs.
-- Save, switch and delete named local server profiles.
-- Optionally refresh visible running sessions every 10 seconds.
+- Start a session from the sidebar with **Start and Connect**. The extension can boot a stopped Android emulator or iOS simulator, wait for readiness, start Appium if needed, and open the official Inspector.
+- Filter devices by platform and OS version. The sidebar lists running devices first and restores the last available selection without starting a session.
+- Detect the foreground Android app, edit generated capabilities in Inspector, validate JSON, and manage presets per server.
+- Save and switch local server profiles, optionally refresh the visible session list every 10 seconds, and open remote Inspector sessions through an SSH tunnel.
+- Restore Inspector tabs without recreating sessions. Control capability storage, temporary mode, clipboard integration, and session discovery in VS Code settings.
+- Install and update Appium drivers, check whether they load, and export diagnostic reports and redacted logs.
+
+### Changed
+
+- Put device selection and connection controls at the top of the sidebar. Show progress through device startup, readiness, server startup, and connection.
+- Show platform and device names on Inspector tabs when available. Reduce background polling when the VS Code window loses focus.
+
+### Fixed
+
+- Report emulator startup failures promptly and resolve the selected AVD again when retrying after a timeout or port conflict.
+- Keep Inspector tabs on their original endpoints when switching profiles and preserve the base path when attaching through the IPv4 relay to an IPv6 server.
+
+### Security
+
+- Verify the Android emulator executable before listing or launching virtual devices.
+- Restrict local Appium connections to loopback HTTP and keep rejected URLs out of saved sidebar state.
 
 ## [0.1.2] - 2026-12-20
 

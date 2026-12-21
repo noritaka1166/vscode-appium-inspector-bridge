@@ -8,41 +8,45 @@
 
 [Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=noritaka1166.appium-inspector-bridge) · [日本語版 README](README.ja.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/noritaka1166/vscode-appium-inspector-bridge/issues)
 
-An unofficial VS Code extension that embeds the official Appium Inspector web UI in an editor tab. It uses the official Inspector UI exclusively rather than maintaining a separate inspector implementation.
+Appium Inspector Bridge is an unofficial VS Code extension that opens the official Appium Inspector in an editor tab. Select a device and choose **Start and Connect** to boot an emulator or simulator, start Appium if needed, and open a session.
 
 ![Appium Inspector Bridge running inside VS Code](media/inspector-hero.png)
 
 ## Features
 
-- Open the official Appium Inspector plugin inside VS Code.
-- Install the Inspector plugin, start or stop a local Appium Server, and view its logs.
-- Check the local Appium version, Inspector plugin, and installed drivers before starting a server.
-- Offer guided remediation from Environment Check, including Appium installation, Inspector plugin installation, and driver installation and updates.
-- Show connection status and reconnect without creating a new session.
-- Open multiple independent Inspector tabs, automatically placing additional tabs beside the first for side-by-side Android and iOS sessions.
-- List running sessions on the selected Appium Server and attach one in a new Inspector tab.
-- List Android devices and iOS simulators, then generate a capability JSON template.
-- Persist official Inspector capability sets, connection details, theme, language, and saved gestures in VS Code SecretStorage.
-- Bridge copy and paste between the official Inspector iframe and VS Code, including Selected Element values.
-- Show the extension UI in English or Japanese according to the VS Code display language.
+- Filter Android devices, Android virtual devices (AVDs), and iOS simulators by platform and OS version. Restore the last selection when you reopen the workspace.
+- Boot stopped emulators and simulators and follow startup through four stages.
+- Generate capabilities, detect the foreground Android app, validate JSON, and save presets per server.
+- Manage local Appium servers and drivers, and switch between named server profiles.
+- Attach to running sessions, compare Inspector tabs side by side, or connect to a remote server over SSH.
+- Save Inspector settings in VS Code SecretStorage or use temporary mode.
+- Use English or Japanese controls and copy and paste in Inspector.
+
+## Quick start
+
+1. In a trusted workspace, open **Appium Inspector Bridge** from the Activity Bar. The shortcut is `⌘⌥A` on macOS or `Ctrl+Alt+A` on Windows and Linux.
+2. Choose **Initial Setup → Start Setup Wizard** to check Appium 3, the official Inspector plugin, and your driver. After setup, look under **Advanced Settings** for the wizard.
+3. Under **Devices**, filter by platform and version and select a device.
+4. Choose **Start and Connect**. Follow device startup, readiness, server startup, and connection in the sidebar. End the session in Inspector when you finish.
+
+| Goal | Sidebar action |
+| --- | --- |
+| Set an app or edit capabilities before starting a session | **Capabilities → Edit in Inspector** |
+| Open Inspector without selecting a device | **Server Settings → Start and Open a New Inspector Tab** |
+| Open Inspector on an existing server | **Server Settings → Open in a New Inspector Tab** |
+| Use an existing session | **Running Sessions → Refresh Sessions → Attach** |
+
+The gear icon opens **Server Settings**. If you run Appium externally, start it with `--use-plugins=inspector`. The UI lives at `/inspector` even with a base path such as `/wd/hub`. Enter the actual base path in Inspector’s Server Details.
 
 ## Requirements
 
 ### Required for every platform
 
-- Desktop VS Code. The Server URL field accepts loopback HTTP only. For a remote server, use the separate SSH command. VS Code Remote - SSH, browser VS Code and automatic container forwarding are unsupported.
+- Desktop VS Code 1.96 or later. The Server URL field accepts loopback HTTP only. For a remote server, use the separate SSH command. VS Code Remote - SSH, browser VS Code and automatic container forwarding are unsupported.
 - A supported Node.js version and npm 10 or later. Appium 3 supports Node.js `^20.19.0`, `^22.12.0`, or `>=24.0.0`; an active LTS release is recommended. Start VS Code from an environment where both `node` and `npm` are available on `PATH`.
 - Appium 3, the official Inspector plugin, and an Appium driver for the platform you intend to inspect.
 
 The extension checks these Appium components and can install Appium 3 and the official Inspector plugin from **Initial Setup** after confirmation. It does not bundle them in the VSIX, so they remain compatible with your Node.js installation and can be updated independently.
-
-### Remote Inspector over SSH
-
-1. On a trusted remote host, run Appium with the Inspector plugin on `127.0.0.1` using the default base path `/`. Session selection also requires session discovery on that server.
-2. In a trusted local workspace, choose **Open Remote Inspector via SSH** from the sidebar or Command Palette. Enter a DNS name or IPv4 address, optionally prefixed with `user@`, and the remote Appium port (default 4723).
-3. Confirm **Open Inspector** or **Select Session**. Closing the temporary tab disconnects SSH. End any sessions you created before closing. The local server controls and selected URL remain unchanged.
-
-Requires OpenSSH on PATH, port 22, a verified host key in known_hosts, public-key authentication via a default key or agent, and local forwarding permission. SSH configuration files and interactive prompts are disabled. Only connect to trusted servers. Other local processes can use the forwarded port while connected. These tabs do not restore, persist Inspector settings or support the clipboard bridge.
 
 ### Workspace-local Appium
 
@@ -51,7 +55,7 @@ In a trusted workspace, the extension first looks for `node_modules/.bin/appium`
 ### Android
 
 - Android SDK Platform-Tools, including `adb` on `PATH` (or configured with `ANDROID_HOME` / `ANDROID_SDK_ROOT`).
-- A connected Android device or a configured Android virtual device (AVD).
+- A connected Android device or a configured AVD. Install Android Emulator from the Android SDK to list and start AVDs.
 - The UiAutomator2 driver: `appium driver install uiautomator2`.
 
 ### iOS
@@ -64,14 +68,7 @@ The extension can list iOS simulators through `xcrun simctl`, but it cannot bund
 
 On Windows, the extension supports the npm `.cmd` launchers used by standard Node.js installations.
 
-## Quick start
-
-1. Open **Appium Inspector** from the Activity Bar, or press `⌘⌥A` (`Ctrl+Alt+A` on Windows/Linux).
-2. Under **Initial Setup**, select **Install Official Plugin** if needed.
-3. Select **Start and Open Official Inspector**. The extension starts Appium with `--use-plugins=inspector`, then opens `/inspector` in an editor tab.
-4. Configure capabilities and create or end sessions in the official Inspector UI.
-
-To use an existing server, select **Open Running Inspector**. If the server was started without the plugin, stop it at its original source and restart it with `--use-plugins=inspector`. The Inspector UI is always at `/inspector`, even when Appium uses a base path such as `/wd/hub`; configure that real base path in the official Inspector's Server Details.
+## Connections and sessions
 
 ### Server profiles
 
@@ -83,13 +80,21 @@ Enable **Refresh every 10 seconds** to refresh the list while it is visible. Cha
 
 Open **Running Sessions** in the sidebar and select **Refresh Sessions**. Choose **Attach** for the target session to open a new Inspector tab. If Inspector cannot fill in the ID, choose **Copy Session ID** in the VS Code notification and paste it into **Attach to Session**. Attach never copies the ID automatically.
 
+Appium 3 protects the session list behind its `session_discovery` insecure feature. Discovery is off by default for managed servers. Go to **Running Sessions → Session Discovery Settings**, enable `appiumInspectorBridge.sessionDiscovery.enabled` in user settings and confirm the first start with discovery enabled. The sidebar shows the launch setting and whether a restart is needed. End active sessions, then stop and start the server to apply changes. The extension does not restart it automatically.
+
+For an externally started local server, add `--allow-insecure=*:session_discovery` to its start command. This makes session metadata visible to local clients, so do not use it on an untrusted network interface.
+
+### Remote Inspector over SSH
+
+1. On a trusted remote host, run Appium with the Inspector plugin on `127.0.0.1` using the default base path `/`. Session selection also requires session discovery on that server.
+2. In a trusted local workspace, choose **Open Remote Inspector via SSH** from **Server Settings** in the sidebar or from the Command Palette. Enter a DNS name or IPv4 address, optionally prefixed with `user@`, and the remote Appium port (default 4723).
+3. Confirm **Open Inspector** or **Select Session**. Closing the temporary tab disconnects SSH. End any sessions you created before closing. The local server controls and selected URL remain unchanged.
+
+Requires OpenSSH on PATH, port 22, a verified host key in known_hosts, public-key authentication via a default key or agent, and local forwarding permission. SSH configuration files and interactive prompts are disabled. Only connect to trusted servers. Other local processes can use the forwarded port while connected. These tabs do not restore, persist Inspector settings or support the clipboard bridge.
+
 ### Clipboard integration
 
 The extension reads the clipboard only through the VS Code paste command in an active Inspector tab (`Cmd+V` on macOS or `Ctrl+V` elsewhere). Turn off the user setting `appiumInspectorBridge.clipboard.enabled` to disable clipboard integration for Inspector, session IDs, capabilities and driver commands. It is enabled by default.
-
-Appium 3 protects the session list behind its `session_discovery` insecure feature. Discovery is off by default for managed servers. Go to **Running Sessions → Session Discovery Settings**, enable `appiumInspectorBridge.sessionDiscovery.enabled` in user settings and confirm the first start with discovery enabled. The sidebar shows the launch setting and whether a restart is needed. End active sessions, then stop and start the server to apply changes. The extension does not restart it automatically.
-
- For an externally started local server, add `--allow-insecure=*:session_discovery` to its start command. This makes session metadata visible to local clients, so do not use it on an untrusted network interface.
 
 ### Commands and connection status
 
@@ -105,7 +110,7 @@ Open **Manage Appium Drivers** from the sidebar or Command Palette to install Ui
 
 ### Sidebar navigation
 
-Open **Environment, Drivers & Diagnostics** to check the environment, manage drivers or export logs and reports. Use Tab to move between controls and Enter or Space to toggle sections. Press Escape while Cancel Startup is available to cancel. Session refreshes preserve focus on the same session or return it to Refresh Sessions if that session disappears.
+Open **Environment & Diagnostics** to check the environment, manage drivers or export logs and reports. Use Tab to move between controls and Enter or Space to toggle sections. Press Escape while Cancel Startup is available to cancel. Session refreshes preserve focus on the same session or return it to Refresh Sessions if that session disappears.
 
 ### Background refresh
 
@@ -119,7 +124,7 @@ Environment Check loads installed driver modules in a separate Node.js process a
 
 ### Cancel startup
 
-During preflight or while waiting for the server to respond, choose **Cancel Startup** in the sidebar or **Stop Server** in the Command Palette. If this launch created a process, the extension waits for it to exit. External servers remain running. Stopping an already running managed server still requires confirmation.
+While waiting for a device, running preflight checks, or waiting for the server to respond, choose **Cancel Startup** in the sidebar or **Stop Server** in the Command Palette. The extension waits for any Appium Server it just started to exit. Emulators and simulators stay running. External servers remain running. Stopping an already running managed server still requires confirmation.
 
 ### Recovering from errors
 
@@ -132,7 +137,7 @@ During preflight or while waiting for the server to respond, choose **Cancel Sta
 
 ## Devices and capabilities
 
-In trusted workspaces, the device list refreshes every five seconds while its section is visible. Uncheck the refresh option to pause. Disconnecting the selected device clears the selection and JSON preview.
+In trusted workspaces, the device list refreshes every five seconds while its section is visible. To pause updates, uncheck **Advanced Settings → Refresh devices every 5 seconds**. Disconnecting the selected device clears the selection and JSON preview.
 
 Running devices appear first. Reopening the workspace restores the last platform, version and device when available, without starting a session. The connection dialog tracks device startup, readiness, server startup and connection.
 
@@ -157,7 +162,7 @@ Android uses `adb devices -l`; configure `PATH`, `ANDROID_HOME`, or `ANDROID_SDK
 
 ## Validate capabilities
 
-Enter one JSON capability set under **Validate Capabilities & Presets** in the sidebar, or select JSON in the editor and run **Appium Inspector Bridge: Validate Capabilities**. With no selection the command checks the entire file. Validation alone does not save input or send it to Inspector or Appium Server.
+Enter one JSON capability set under **Capabilities → Validate Capabilities & Presets** in the sidebar, or select JSON in the editor and run **Appium Inspector Bridge: Validate Capabilities**. With no selection the command checks the entire file. Validation alone does not save input or send it to Inspector or Appium Server.
 
 Device templates are checked automatically. Checks cover the required `platformName` and `appium:automationName`, prefixes, common value types and conflicting settings. Inside `appium:options`, omit the prefix as in `automationName`. Full request wrappers and exhaustive driver-specific validation are outside the scope of these checks.
 
@@ -171,13 +176,13 @@ Presets use VS Code SecretStorage per server URL in trusted workspaces. Temporar
 
 ## Restore Inspector tabs
 
-When VS Code reopens editors in a trusted workspace, the extension checks each endpoint and loads Inspector in the original tab. If the server is offline, start Appium with the Inspector plugin enabled and select **Reconnect** in that tab. Restoration does not start a server, create or attach to sessions, or restore device selections or unsaved edits.
+When VS Code reopens editors in a trusted workspace, the extension checks each endpoint and loads Inspector in the original tab. If the server is offline, start Appium with the Inspector plugin enabled and select **Reconnect** in that tab. Restoration does not start a server, create or attach to sessions, or recover unsaved edits. The sidebar restores device selection separately.
 
 The webview state contains only a reference ID. The endpoint URL stays in SecretStorage after the tab closes. Clearing saved data for one or all endpoints invalidates the corresponding references. Temporary tabs are excluded.
 
 ## Saved Inspector data
 
-Open **Saved Inspector Data** in the sidebar to check the current policy. Choose **Storage Settings and Temporary Mode** to change these user settings.
+Open **Advanced Settings → Saved Inspector Data** in the sidebar to check the current policy. Choose **Storage Settings and Temporary Mode** to change these user settings.
 
 | Setting | Default | Behavior |
 |---|---|---|
