@@ -10,7 +10,9 @@
 
 Appium Inspector Bridge は、公式 Appium Inspector を VS Code のエディタータブで使える非公式拡張機能です。サイドバーで端末を選び、**起動して接続** を押すと、仮想端末の起動からセッション開始まで進められます。
 
-![VS Code内で動作するAppium Inspector Bridge](media/inspector-hero.png)
+![VS Code で Android 16 の端末を選び、公式 Inspector で「Network & internet」の属性を確認するデモ](docs/demo/inspector.gif)
+
+[デモを MP4 で見る（約13秒・英語字幕）](docs/demo/inspector.mp4) · [静止画を見る](media/inspector-hero.png)
 
 ## 主な機能
 

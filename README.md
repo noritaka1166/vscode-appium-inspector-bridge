@@ -10,7 +10,9 @@
 
 Appium Inspector Bridge is an unofficial VS Code extension that opens the official Appium Inspector in an editor tab. Select a device and choose **Start and Connect** to boot an emulator or simulator, start Appium if needed, and open a session.
 
-![Appium Inspector Bridge running inside VS Code](media/inspector-hero.png)
+![Select an Android 16 device in VS Code and inspect the Network & internet element in Appium Inspector](docs/demo/inspector.gif)
+
+[Watch the 13-second demo in MP4](docs/demo/inspector.mp4) · [View a screenshot](media/inspector-hero.png)
 
 ## Features
 
