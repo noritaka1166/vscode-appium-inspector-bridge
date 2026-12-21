@@ -190,9 +190,11 @@ test('Attach clears stale SSL and maps loopback hosts to the relay and back', ()
 test('IPv6 Attach reaches the upstream through the IPv4 relay in temporary mode', async (t) => {
   const http = require('node:http');
   const { startInspectorProxy } = require('../out/inspector-proxy');
-  const server = http.createServer((request, response) =>
-    response.end(request.url),
-  );
+  let receivedPath;
+  const server = http.createServer((request, response) => {
+    receivedPath = request.url;
+    response.writeHead(204).end();
+  });
   try {
     await new Promise((resolve, reject) => {
       server.once('error', reject);
@@ -222,7 +224,9 @@ test('IPv6 Attach reaches the upstream through the IPv4 relay in temporary mode'
   );
   assert.equal(endpoint.origin, relay.url.origin);
   const response = await fetch(endpoint, { signal: AbortSignal.timeout(3000) });
-  assert.equal(await response.text(), '/wd/hub/status');
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), '');
+  assert.equal(receivedPath, '/wd/hub/status');
   assert.deepEqual(page.messages, []);
 });
 
