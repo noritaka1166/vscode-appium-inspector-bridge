@@ -5,6 +5,8 @@ import { launcherMessageTypes } from './webview-protocol';
 export interface UiText {
   selectDevice: string;
   noDevices: string;
+  allDevices: string;
+  unknownVersion: string;
   checking: string;
   connected: string;
   disconnected: string;
@@ -35,6 +37,8 @@ export function webviewText(language?: string): UiText {
   return japanese(language)
     ? {
         selectDevice: '端末を選択してください',
+        allDevices: 'すべて',
+        unknownVersion: 'バージョン不明',
         noDevices: '選択できる端末がありません',
         checking: '確認中',
         connected: '接続中',
@@ -61,6 +65,8 @@ export function webviewText(language?: string): UiText {
       }
     : {
         selectDevice: 'Select a device',
+        allDevices: 'All',
+        unknownVersion: 'Unknown version',
         noDevices: 'No selectable devices found',
         checking: 'Checking',
         connected: 'Connected',
@@ -401,6 +407,10 @@ export function launcherHtml(
         <button id="list-devices">${labels.refresh}</button>
         <p id="device-notes" role="status"></p>
         <button id="device-help" hidden></button>
+        <div class="device-filters">
+          <label>${localize('プラットフォーム', 'Platform')}<select id="device-platform" disabled><option value="">${localize('すべて', 'All')}</option></select></label>
+          <label>${localize('OSバージョン', 'OS version')}<select id="device-version" disabled><option value="">${localize('すべて', 'All')}</option></select></label>
+        </div>
         <label>${labels.device}<select id="device-select" aria-describedby="device-notes" disabled><option value="">${labels.update}</option></select></label>
         <button id="detect-app" hidden>${localize('現在のアプリを取得', 'Detect Current App')}</button>
         <button id="clear-app" hidden>${localize('アプリ情報をクリア', 'Clear App Details')}</button>

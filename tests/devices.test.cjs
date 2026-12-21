@@ -218,3 +218,37 @@ test('iOS waits for bootstatus on the selected simulator', async () => {
   });
   assert.equal(ready.booted, true);
 });
+
+test('version filters use the AVD target, Android release and iOS runtime', async () => {
+  const { avdVersion } = require('../out/devices');
+  assert.equal(avdVersion('target=android-36\r\n'), '16');
+  assert.equal(avdVersion('target=android-99'), 'API 99');
+  assert.equal(avdVersion(''), undefined);
+  const report = await listDevices(async (cmd, args) => {
+    if (cmd === 'adb' && args[0] === 'devices')
+      return 'List of devices attached\nx device model:Pixel';
+    if (cmd === 'adb') {
+      assert.deepEqual(args, [
+        '-s',
+        'x',
+        'shell',
+        'getprop',
+        'ro.build.version.release',
+      ]);
+      return '15\n';
+    }
+    if (cmd === 'xcrun')
+      return JSON.stringify({
+        devices: {
+          'runtime.iOS-18-6': [
+            { udid: 'y', name: 'iPhone', isAvailable: true, state: 'Shutdown' },
+          ],
+        },
+      });
+    return '';
+  }, 'darwin');
+  assert.deepEqual(
+    report.devices.map((d) => d.osVersion),
+    ['15', '18.6'],
+  );
+});

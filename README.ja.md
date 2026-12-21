@@ -136,6 +136,8 @@ VS Code ウィンドウがフォーカスを失うと、接続確認は60秒間�
 
 **Devices & Capabilities / 端末・Capabilities** で端末一覧を更新し、端末を選ぶと `platformName`、`appium:automationName`、`appium:udid`、`appium:deviceName` を含むJSONを生成できます。
 
+**プラットフォーム** と **OSバージョン** で端末を絞り込めます。端末はOSごとに新しいバージョンから並び、同じグループ内で端末名が重複するときだけIDの末尾を表示します。
+
 Android SDK の `emulator -list-avds` が利用できる場合、停止中の仮想端末（AVD）も表示します。接続状態を確認できない場合は「状態不明」と表示します。未接続の AVD では `appium:udid` の代わりに `appium:avd` を生成します。端末一覧の更新や選択だけでは起動しません。
 
 **端末を起動して接続** を押すと、選択した Android 仮想端末または iOS シミュレーターの起動を最大180秒待ち、必要に応じて Appium Server を起動して、公式 Inspector でセッションを自動開始します。Android 実機は電源を入れて USB デバッグを許可しておいてください。キャンセルしても起動済みの端末は停止しません。

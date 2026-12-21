@@ -104,3 +104,9 @@ summary:hover { background: var(--vscode-list-hoverBackground); }
   :focus-visible { outline-color: Highlight; }
   button { border-color: ButtonText; }
 }
+
+.device-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 0 8px;
+}

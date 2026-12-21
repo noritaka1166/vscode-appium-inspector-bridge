@@ -136,6 +136,8 @@ In trusted workspaces, the device list refreshes every five seconds while its se
 
 Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists connected Android devices, configured Android virtual devices (AVDs), and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
 
+Filter by **Platform** and **OS version**. Devices are grouped by platform and version, newest first. Only duplicate names in the same group show an ID suffix.
+
 When the Android SDK command `emulator -list-avds` is available, the list includes stopped AVDs. Unverified states appear as unknown. Unconnected AVDs use `appium:avd` instead of `appium:udid`. Refreshing or selecting a device does not start it.
 
 Choose **Start Device and Connect** to boot the selected Android emulator or iOS simulator, wait up to 180 seconds for readiness, start Appium Server if needed, and automatically start a session in the official Inspector. Physical Android devices must already be powered on and authorized for debugging. Cancelling does not shut down a started device.

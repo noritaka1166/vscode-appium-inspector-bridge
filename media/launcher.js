@@ -3,6 +3,8 @@ const $ = (id) => document.getElementById(id);
 const protocol = new Set(window.appiumInspectorBridgeProtocol || []);
 const text = window.appiumInspectorBridgeText || {
   selectDevice: 'Select a device',
+  allDevices: 'All',
+  unknownVersion: 'Unknown version',
   noDevices: 'No selectable devices found',
   noSessions: 'No running sessions found',
   attach: 'Attach',
@@ -161,9 +163,32 @@ function resetCopyFeedback() {
     button.textContent = button.dataset.defaultLabel;
   delete button.dataset.copied;
 }
+let deviceList = [];
+const platformFilter = $('device-platform');
+const versionFilter = $('device-version');
+platformFilter.onchange = () => {
+  versionFilter.value = '';
+  renderDevices();
+};
+versionFilter.onchange = renderDevices;
+
+function updateFilter(filter, values) {
+  const previous = filter.value;
+  filter.replaceChildren();
+  for (const value of ['', ...values]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = value || text.allDevices;
+    filter.append(option);
+  }
+  filter.value = values.includes(previous) ? previous : '';
+  filter.disabled = !values.length;
+}
+
 function showDevices(data) {
-  const select = $('device-select');
-  const selected = select.value;
+  deviceList = data.report.devices;
+  $('device-notes').textContent = data.report.notes.join('\n');
+  renderDevices();
   const help = $('device-help');
   help.hidden = !data.action;
   help.textContent = data.action?.label ?? '';
@@ -172,27 +197,66 @@ function showDevices(data) {
   $('android-note').textContent = data.warning ?? '';
   $('android-help').textContent = help.textContent;
   $('android-help').onclick = help.onclick;
+}
+
+function renderDevices() {
+  const select = $('device-select');
+  const selected = select.value;
+  const groupName = (d) =>
+    `${d.platform} ${d.osVersion || text.unknownVersion}`;
+  const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  updateFilter(
+    platformFilter,
+    [...new Set(deviceList.map((d) => d.platform))].sort(compare),
+  );
+  const devices = deviceList.filter(
+    (d) => !platformFilter.value || d.platform === platformFilter.value,
+  );
+  devices.sort(
+    (a, b) =>
+      compare(a.platform, b.platform) ||
+      compare(b.osVersion || '', a.osVersion || '') ||
+      compare(a.name, b.name),
+  );
+  const groups = [...new Set(devices.map(groupName))];
+  updateFilter(versionFilter, groups);
   select.replaceChildren();
   const placeholder = document.createElement('option');
   placeholder.value = '';
-  placeholder.textContent = data.report.devices.length
-    ? text.selectDevice
-    : text.noDevices;
+  placeholder.textContent = devices.length ? text.selectDevice : text.noDevices;
   select.append(placeholder);
-  for (const device of data.report.devices) {
-    const option = document.createElement('option');
-    option.value = device.id;
-    option.dataset.canDetect = String(
-      device.platform === 'Android' && !device.avd,
-    );
-    option.textContent = `${device.platform} · ${device.name} · ${device.state}${device.udid ? ` · ${device.udid}` : ''}`;
-    select.append(option);
+  for (const name of groups) {
+    if (versionFilter.value && versionFilter.value !== name) continue;
+    const group = document.createElement('optgroup');
+    group.label = name;
+    const members = devices.filter((d) => groupName(d) === name);
+    for (const device of members) {
+      const option = document.createElement('option');
+      option.value = device.id;
+      option.dataset.canDetect = String(
+        device.platform === 'Android' && !device.avd,
+      );
+      const duplicate = members.some(
+        (d) => d !== device && d.name === device.name,
+      );
+      const id = duplicate && device.udid ? ` · ${device.udid.slice(-6)}` : '';
+      const state =
+        device.platform === 'iOS'
+          ? device.state.replace(/^[\d.]+\s*[·・]\s*/, '')
+          : device.state;
+      option.textContent = `${device.name} · ${state}${id}`;
+      group.append(option);
+    }
+    select.append(group);
   }
-  select.disabled = !data.report.devices.length;
-  $('device-notes').textContent = data.report.notes.join('\n');
+  select.disabled = !devices.length;
   if (
     selected &&
-    data.report.devices.some((device) => device.id === selected)
+    devices.some(
+      (d) =>
+        d.id === selected &&
+        (!versionFilter.value || groupName(d) === versionFilter.value),
+    )
   ) {
     select.value = selected;
     $('detect-app').hidden =

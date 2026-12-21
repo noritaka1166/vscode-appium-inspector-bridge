@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { env, platform as nodePlatform } from 'node:process';
 import { type AndroidApp, readForegroundApp } from './android-app';
@@ -12,6 +14,7 @@ export interface Device {
   name: string;
   state: string;
   booted?: boolean;
+  osVersion?: string;
   avd?: string;
   foregroundApp?: AndroidApp;
 }
@@ -193,6 +196,7 @@ function parseSimulatorEntry(
     platform: 'iOS',
     udid: entry.udid,
     name: entry.name,
+    osVersion: runtime,
     booted: entry.state === 'Booted',
     state: t(
       `${runtime}・${simulatorState(entry.state)}`,
@@ -220,6 +224,56 @@ export function parseSimulators(output: string): DeviceReport {
     }
   }
   return { devices, notes: [] };
+}
+
+const releases: Record<string, string> = {
+  26: '8.0',
+  27: '8.1',
+  28: '9',
+  29: '10',
+  30: '11',
+  31: '12',
+  32: '12L',
+  33: '13',
+  34: '14',
+  35: '15',
+  36: '16',
+  37: '17',
+};
+
+export function avdVersion(ini: string) {
+  const api = /^target=android-(\d+)(?:\.\d+)?\s*$/m.exec(ini)?.[1];
+  return api ? (releases[api] ?? `API ${api}`) : undefined;
+}
+
+async function androidVersion(device: Device, run: DeviceRunner) {
+  try {
+    if (device.avd) {
+      const home =
+        env.ANDROID_AVD_HOME ||
+        join(
+          env.ANDROID_USER_HOME ||
+            env.ANDROID_EMULATOR_HOME ||
+            join(homedir(), '.android'),
+          'avd',
+        );
+      return avdVersion(
+        await readFile(join(home, `${device.avd}.ini`), 'utf8'),
+      );
+    }
+    const release = (
+      await run('adb', [
+        '-s',
+        device.udid,
+        'shell',
+        'getprop',
+        'ro.build.version.release',
+      ])
+    ).trim();
+    return /^\d+(?:\.\d+)*[A-Za-z]?$/.test(release) ? release : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function addVirtualDevices(report: DeviceReport, run: DeviceRunner) {
@@ -333,6 +387,11 @@ export async function listDevices(
   };
   const reports = await Promise.all([android(), ios()]);
   await addVirtualDevices(reports[0], run);
+  await Promise.all(
+    reports[0].devices.map(async (device) => {
+      device.osVersion = await androidVersion(device, run);
+    }),
+  );
   return {
     issue: reports[0].issue,
     offline: reports[0].offline,

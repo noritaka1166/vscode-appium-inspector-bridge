@@ -213,6 +213,50 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     console.log(
       'PASS device refresh retains selection until the selected device disappears',
     );
+    const filters = await frame.evaluate(() => {
+      const platform = document.querySelector('#device-platform');
+      const version = document.querySelector('#device-version');
+      const select = document.querySelector('#device-select');
+      const devices = ['18.6', '26.0', '16'].map((osVersion, i) => ({
+        id: String(i),
+        udid: `long-id-${i}`,
+        name: i === 2 ? 'Pixel' : 'iPhone',
+        platform: i === 2 ? 'Android' : 'iOS',
+        state: 'Shutdown',
+        osVersion,
+      }));
+      const refresh = () =>
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { type: 'devices', report: { devices, notes: [] } },
+          }),
+        );
+      refresh();
+      platform.value = 'iOS';
+      platform.dispatchEvent(new Event('change'));
+      const versions = Array.from(version.options, (o) => o.value);
+      version.value = 'iOS 18.6';
+      version.dispatchEvent(new Event('change'));
+      select.value = '0';
+      refresh();
+      const result = [
+        versions,
+        select.options.length,
+        select.value,
+        select.selectedOptions[0].textContent,
+      ];
+      platform.value = 'Android';
+      platform.dispatchEvent(new Event('change'));
+      return [...result, select.value, select.options[1].value];
+    });
+    assert.deepEqual(filters, [
+      ['', 'iOS 26.0', 'iOS 18.6'],
+      2,
+      '0',
+      'iPhone · Shutdown',
+      '',
+      '2',
+    ]);
     await frame.locator('#profiles').click();
     await picker.fill('Test server', { timeout: 10000 });
     await picker.press('Enter');
