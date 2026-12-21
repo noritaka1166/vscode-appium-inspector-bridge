@@ -38,6 +38,7 @@ button {
 }
 button:enabled:hover { background: var(--vscode-button-secondaryHoverBackground); }
 #connect-device {
+  font-weight: 600;
   color: var(--vscode-button-foreground);
   background: var(--vscode-button-background);
 }
@@ -92,7 +93,6 @@ summary:hover { background: var(--vscode-list-hoverBackground); }
 #connection-state[data-status="connected"]::before { background: var(--vscode-testing-iconPassed); }
 #connection-state[data-status="invalid"]::before { background: var(--vscode-errorForeground); }
 #connection-state[data-status="disconnected"]::before { background: var(--vscode-editorWarning-foreground); }
-#connect-device { font-weight: 600; }
 #connect-device:disabled { background: var(--vscode-button-secondaryBackground); }
 #device-validation[data-valid="true"] { display: none; }
 #environment[data-status="warning"] > summary, section[data-status="warning"] p, #discovery-restart { color: var(--vscode-editorWarning-foreground); }

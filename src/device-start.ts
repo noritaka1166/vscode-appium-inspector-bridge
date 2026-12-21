@@ -1,12 +1,8 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import {
-  type Device,
-  emulatorPath,
-  parseAndroid,
-  runDeviceCommand,
-} from './devices';
+import { type Device, parseAndroid, runDeviceCommand } from './devices';
+import { resolveEmulatorExecutable } from './environment';
 import { t } from './i18n';
 
 async function bootSimulator(udid: string, signal: AbortSignal) {
@@ -15,18 +11,14 @@ async function bootSimulator(udid: string, signal: AbortSignal) {
   });
 }
 
-function startEmulator(name: string, file = 'emulator'): Promise<ChildProcess> {
+async function startEmulator(name: string): Promise<ChildProcess> {
+  const file = await resolveEmulatorExecutable();
   return new Promise((resolve, reject) => {
     const child = spawn(file, ['-avd', name], {
       detached: true,
       stdio: 'ignore',
     });
-    child.once('error', (error: NodeJS.ErrnoException) => {
-      const fallback = emulatorPath();
-      if (file === 'emulator' && error.code === 'ENOENT' && fallback)
-        resolve(startEmulator(name, fallback));
-      else reject(error);
-    });
+    child.once('error', reject);
     child.once('spawn', () => {
       child.unref();
       resolve(child);
@@ -44,6 +36,38 @@ async function findEmulator(name: string, run: typeof tools.run) {
     if (result.trim().split(/\r?\n/)[0] === name) return device.udid;
   }
   return undefined;
+}
+
+async function waitForAndroid(
+  device: Device,
+  serial: string | undefined,
+  run: typeof runDeviceCommand,
+  signal: AbortSignal,
+): Promise<Device> {
+  const { avd } = device;
+  while (true) {
+    signal.throwIfAborted();
+    if (!serial && avd) serial = await findEmulator(avd, run);
+    if (serial) {
+      const booted = await run('adb', [
+        '-s',
+        serial,
+        'shell',
+        'getprop',
+        'sys.boot_completed',
+      ]);
+      signal.throwIfAborted();
+      if (booted.trim() === '1')
+        return {
+          ...device,
+          id: `Android:${serial}`,
+          udid: serial,
+          avd: undefined,
+          booted: true,
+        };
+    }
+    await sleep(1500, undefined, { signal });
+  }
 }
 
 export async function prepareDevice(
@@ -82,7 +106,7 @@ export async function prepareDevice(
       return { ...device, booted: true };
     }
     const { avd } = device;
-    let serial = avd ? await findEmulator(avd, run) : device.udid;
+    const serial = avd ? await findEmulator(avd, run) : device.udid;
     if (avd && !serial) {
       signal.throwIfAborted();
       child = await commands.startEmulator(avd);
@@ -91,29 +115,7 @@ export async function prepareDevice(
         onExit(child.exitCode, child.signalCode);
     }
     onWaiting?.();
-    while (true) {
-      signal.throwIfAborted();
-      if (!serial && avd) serial = await findEmulator(avd, run);
-      if (serial) {
-        const booted = await run('adb', [
-          '-s',
-          serial,
-          'shell',
-          'getprop',
-          'sys.boot_completed',
-        ]);
-        signal.throwIfAborted();
-        if (booted.trim() === '1')
-          return {
-            ...device,
-            id: `Android:${serial}`,
-            udid: serial,
-            avd: undefined,
-            booted: true,
-          };
-      }
-      await sleep(1500, undefined, { signal });
-    }
+    return await waitForAndroid(device, serial, run, signal);
   } catch (error) {
     cancellation.throwIfAborted();
     failure.signal.throwIfAborted();

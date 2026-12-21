@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { env, platform as nodePlatform } from 'node:process';
 import { type AndroidApp, readForegroundApp } from './android-app';
+import { resolveEmulatorExecutable } from './environment';
 import { t } from './i18n';
 import type { AndroidIssue } from './recovery';
 
@@ -33,8 +34,10 @@ export type DeviceRunner = (
   signal?: AbortSignal,
 ) => Promise<string>;
 
-export const runDeviceCommand: DeviceRunner = (command, args, signal) =>
-  new Promise((resolve, reject) => {
+export const runDeviceCommand: DeviceRunner = async (command, args, signal) => {
+  const executable =
+    command === 'emulator' ? await resolveEmulatorExecutable() : command;
+  return new Promise((resolve, reject) => {
     const run = (file: string, fallback?: string): void => {
       execFile(
         file,
@@ -74,23 +77,12 @@ export const runDeviceCommand: DeviceRunner = (command, args, signal) =>
     const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT;
     let fallbackPath: string | undefined;
     if (command === 'adb' && sdk) {
-      const executable = nodePlatform === 'win32' ? 'adb.exe' : 'adb';
-      fallbackPath = join(sdk, 'platform-tools', executable);
+      const adbName = nodePlatform === 'win32' ? 'adb.exe' : 'adb';
+      fallbackPath = join(sdk, 'platform-tools', adbName);
     }
-    if (command === 'emulator') fallbackPath = emulatorPath();
-    run(command, fallbackPath);
+    run(executable, fallbackPath);
   });
-
-export function emulatorPath() {
-  const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT;
-  return sdk
-    ? join(
-        sdk,
-        'emulator',
-        nodePlatform === 'win32' ? 'emulator.exe' : 'emulator',
-      )
-    : undefined;
-}
+};
 
 export function parseAndroid(output: string): DeviceReport {
   const devices: Device[] = [],

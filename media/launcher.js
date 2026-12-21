@@ -248,6 +248,46 @@ function showDevices(data) {
   $('android-help').onclick = data.action ? () => send(data.action.type) : null;
 }
 
+function deviceSections(visible, groupName) {
+  const ready = (d) => (d.platform === 'Android' ? !d.avd : d.booted === true);
+  const sections = new Map();
+  for (const running of [true, false]) {
+    for (const device of visible) {
+      if (ready(device) !== running) continue;
+      const name = groupName(device);
+      const key = `${running}:${name}`;
+      if (!sections.has(key)) sections.set(key, { name, members: [] });
+      sections.get(key).members.push(device);
+    }
+  }
+  return sections.values();
+}
+
+function appendDeviceGroups(select, sections) {
+  for (const { name, members } of sections) {
+    const group = document.createElement('optgroup');
+    group.label = name;
+    for (const device of members) {
+      const option = document.createElement('option');
+      option.value = device.id;
+      option.dataset.canDetect = String(
+        device.platform === 'Android' && !device.avd,
+      );
+      const duplicate = members.some(
+        (d) => d !== device && d.name === device.name,
+      );
+      const id = duplicate && device.udid ? ` · ${device.udid.slice(-6)}` : '';
+      const state =
+        device.platform === 'iOS'
+          ? device.state.replace(/^[\d.]+\s*[·・]\s*/, '')
+          : device.state;
+      option.textContent = `${device.name} · ${state}${id}`;
+      group.append(option);
+    }
+    select.append(group);
+  }
+}
+
 function renderDevices(restore) {
   const select = $('device-select');
   const selected = select.value;
@@ -278,39 +318,7 @@ function renderDevices(restore) {
   const visible = devices.filter(
     (d) => !versionFilter.value || groupName(d) === versionFilter.value,
   );
-  const ready = (d) => (d.platform === 'Android' ? !d.avd : d.booted === true);
-  const sections = new Map();
-  for (const running of [true, false]) {
-    for (const device of visible) {
-      if (ready(device) !== running) continue;
-      const name = groupName(device);
-      const key = `${running}:${name}`;
-      if (!sections.has(key)) sections.set(key, { name, members: [] });
-      sections.get(key).members.push(device);
-    }
-  }
-  for (const { name, members } of sections.values()) {
-    const group = document.createElement('optgroup');
-    group.label = name;
-    for (const device of members) {
-      const option = document.createElement('option');
-      option.value = device.id;
-      option.dataset.canDetect = String(
-        device.platform === 'Android' && !device.avd,
-      );
-      const duplicate = members.some(
-        (d) => d !== device && d.name === device.name,
-      );
-      const id = duplicate && device.udid ? ` · ${device.udid.slice(-6)}` : '';
-      const state =
-        device.platform === 'iOS'
-          ? device.state.replace(/^[\d.]+\s*[·・]\s*/, '')
-          : device.state;
-      option.textContent = `${device.name} · ${state}${id}`;
-      group.append(option);
-    }
-    select.append(group);
-  }
+  appendDeviceGroups(select, deviceSections(visible, groupName));
   select.disabled = !visible.length;
   const match = restore?.key
     ? visible.find((d) => deviceKey(d) === restore.key)

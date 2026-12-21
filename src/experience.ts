@@ -268,9 +268,11 @@ export async function runSetup(
     if (!pick) return;
     if (!pick.run) continue;
     if (pick === next) break;
-    if (pick.run === steps.installOfficial) {
-      if (!(await confirmInspectorInstall(window))) return;
-    }
+    if (
+      pick.run === steps.installOfficial &&
+      !(await confirmInspectorInstall(window))
+    )
+      return;
     await pick.run();
   }
   if (

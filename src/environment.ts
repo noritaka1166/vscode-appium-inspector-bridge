@@ -35,8 +35,8 @@ export interface EnvironmentReport {
 }
 export type AppiumRunner = (args: string[]) => Promise<string>;
 
-function commandNotFound(): Error & { code: string } {
-  const error = new Error('appium command was not found.') as Error & {
+function commandNotFound(command: string): Error & { code: string } {
+  const error = new Error(`${command} command was not found.`) as Error & {
     code: string;
   };
   error.code = 'ENOENT';
@@ -91,7 +91,7 @@ async function resolveTrustedCommand(
   platform = nodePlatform,
 ): Promise<string> {
   const candidates =
-    platform === 'win32' && command !== 'ssh.exe'
+    platform === 'win32' && !command.endsWith('.exe')
       ? [`${command}.cmd`, `${command}.exe`, `${command}.bat`, command]
       : [command];
   const pathDelimiter = platform === 'win32' ? ';' : delimiter;
@@ -106,7 +106,7 @@ async function resolveTrustedCommand(
       if (executable) return executable;
     }
   }
-  throw commandNotFound();
+  throw commandNotFound(command);
 }
 
 /** Finds the Appium launcher installed by the currently trusted workspace. */
@@ -128,6 +128,22 @@ export async function resolveWorkspaceAppiumExecutable(
     if (executable) return executable;
   }
   return undefined;
+}
+
+export async function resolveEmulatorExecutable(
+  sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT,
+  pathValue = process.env.PATH ?? '',
+) {
+  const command = nodePlatform === 'win32' ? 'emulator.exe' : 'emulator';
+  if (sdk && isAbsolute(sdk)) {
+    const candidate = await trustedExecutable(
+      join(sdk, 'emulator', command),
+      process.getuid?.(),
+      nodePlatform,
+    );
+    if (candidate) return candidate;
+  }
+  return resolveTrustedCommand(command, pathValue);
 }
 
 export async function resolveSshExecutable() {

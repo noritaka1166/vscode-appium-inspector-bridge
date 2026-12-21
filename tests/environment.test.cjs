@@ -20,10 +20,10 @@ function runner({
   plugins = { inspector: { installed: true, version: '2026.7.1' } },
   drivers = { uiautomator2: { installed: true, version: '6.0.0' } },
 } = {}) {
-  return async (args) =>
-    args[0] === '--version'
-      ? version
-      : JSON.stringify(args[0] === 'plugin' ? plugins : drivers);
+  return async (args) => {
+    if (args[0] === '--version') return version;
+    return JSON.stringify(args[0] === 'plugin' ? plugins : drivers);
+  };
 }
 async function fixture(t, source = 'export class TestDriver {}') {
   const installPath = await mkdtemp(join(__dirname, '.driver-'));
@@ -193,5 +193,30 @@ test('workspace-local Appium launchers are discovered before PATH fallback', asy
     }
   } finally {
     await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test('emulator uses a verified SDK binary or an absolute trusted PATH entry', async (t) => {
+  const { resolveEmulatorExecutable } = require('../out/environment');
+  const sdk = await mkdtemp(join(__dirname, '.emulator-sdk-'));
+  t.after(() => rm(sdk, { recursive: true, force: true }));
+  const bin = join(sdk, 'emulator');
+  await mkdir(bin);
+  const binary = join(
+    bin,
+    process.platform === 'win32' ? 'emulator.exe' : 'emulator',
+  );
+  await writeFile(binary, '', { mode: 0o755 });
+  const expected = await realpath(binary);
+  assert.equal(await resolveEmulatorExecutable(sdk, ''), expected);
+  assert.equal(await resolveEmulatorExecutable('', bin), expected);
+  await assert.rejects(resolveEmulatorExecutable('relative-sdk', '.'), {
+    code: 'ENOENT',
+  });
+  if (process.platform !== 'win32') {
+    await chmod(bin, 0o777);
+    await assert.rejects(resolveEmulatorExecutable(sdk, bin), {
+      code: 'ENOENT',
+    });
   }
 });

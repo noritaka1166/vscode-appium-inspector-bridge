@@ -152,17 +152,47 @@ export function createInspectorLauncher({
     await launch({ ...previous, serverUrl: url }, previous.sourceAvd);
   }
 
+  function resolveLaunchDevice(deviceId?: string, retryAvd?: Device) {
+    // A refresh replaces AVD:<name> with Android:<serial>. Resolve by name on retry.
+    if (retryAvd && vscode.workspace.isTrusted) return retryAvd;
+    return deviceId ? selectedDevice(deviceId) : undefined;
+  }
+
+  async function startDevice(
+    serverUrl: string,
+    device: Device,
+    signal: AbortSignal,
+  ) {
+    serverKey(serverUrl);
+    progress(
+      device.avd || (device.platform === 'iOS' && !device.booted)
+        ? t('端末を起動しています…', 'Starting device…')
+        : t('端末を確認しています…', 'Checking device…'),
+      1,
+    );
+    return prepareDevice(device, signal, undefined, () => {
+      progress(
+        t('端末の起動完了を待っています…', 'Waiting for device startup…'),
+        2,
+      );
+    });
+  }
+
+  function wasCancelled(signal: AbortSignal, error: unknown) {
+    if (!signal.aborted || error !== signal.reason) return false;
+    if (!lifetime.signal.aborted)
+      post({
+        type: 'notice',
+        level: 'info',
+        text: t('起動をキャンセルしました。', 'Startup cancelled.'),
+      });
+    return true;
+  }
+
   async function launch(request: LaunchRequest, retryAvd?: Device) {
     failedLaunch = undefined;
     const { serverUrl, deviceId, serverOnly } = request;
-    // A refresh replaces AVD:<name> with Android:<serial>. Resolve the original
-    // AVD by name again on retry, even if the serial has since been reused.
-    const selected =
-      retryAvd && vscode.workspace.isTrusted
-        ? retryAvd
-        : deviceId
-          ? selectedDevice(deviceId)
-          : undefined;
+    const selected = resolveLaunchDevice(deviceId, retryAvd);
     const sourceAvd = request.autoStart && selected?.avd ? selected : undefined;
     let device = selected;
     if (startup || lifetime.signal.aborted) return;
@@ -172,33 +202,13 @@ export function createInspectorLauncher({
     publishStartup();
     try {
       if (request.autoStart && device) {
-        serverKey(serverUrl);
-        progress(
-          device.avd || (device.platform === 'iOS' && !device.booted)
-            ? t('端末を起動しています…', 'Starting device…')
-            : t('端末を確認しています…', 'Checking device…'),
-          1,
-        );
-        device = await prepareDevice(device, signal, undefined, () => {
-          progress(
-            t('端末の起動完了を待っています…', 'Waiting for device startup…'),
-            2,
-          );
-        });
+        device = await startDevice(serverUrl, device, signal);
         signal.throwIfAborted();
       }
       await ensureServer(serverUrl, signal, request.autoStart);
       signal.throwIfAborted();
     } catch (error) {
-      if (signal.aborted && error === signal.reason) {
-        if (!lifetime.signal.aborted)
-          post({
-            type: 'notice',
-            level: 'info',
-            text: t('起動をキャンセルしました。', 'Startup cancelled.'),
-          });
-        return;
-      }
+      if (wasCancelled(signal, error)) return;
       if (error instanceof StartupError && currentUrl === selection)
         failedLaunch = { ...request, sourceAvd, reason: error.reason };
       throw error;

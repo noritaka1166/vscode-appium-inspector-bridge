@@ -187,8 +187,7 @@ function expandOptions(fields: Map<string, unknown>): string[] {
   }
   return issues;
 }
-function validateFields(fields: Map<string, unknown>): ValidationResult {
-  const issues = expandOptions(fields);
+function checkRequiredFields(fields: Map<string, unknown>, issues: string[]) {
   for (const key of required) {
     if (
       !fields.has(key) &&
@@ -203,6 +202,11 @@ function validateFields(fields: Map<string, unknown>): ValidationResult {
         ),
       );
   }
+}
+
+function validateFields(fields: Map<string, unknown>): ValidationResult {
+  const issues = expandOptions(fields);
+  checkRequiredFields(fields, issues);
   for (const [key, value] of fields) {
     const issue = nameError(key) ?? fieldError(key, value);
     if (issue) issues.push(issue);
