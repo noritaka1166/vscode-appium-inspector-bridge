@@ -67,6 +67,10 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     const frame = await findSidebar(browser, deadline, signal);
     await frame.page().bringToFront();
     const input = frame.locator('#server-url');
+    assert.ok(await frame.locator('#connect-device').isVisible());
+    assert.ok(await input.isHidden());
+    assert.ok(await frame.locator('#device-caps').isHidden());
+    await frame.locator('#server-shortcut').click();
     await frame.locator('#remote').waitFor({ timeout: 10000 });
     const picker = frame
       .page()
@@ -92,6 +96,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
       { timeout: 10000 },
     );
     assert.ok(await frame.locator('#discovery-restart').isHidden());
+    await frame.locator('#advanced > summary').click();
     await frame.locator('#storage summary').click();
     await frame
       .locator('#storage-state')
@@ -101,6 +106,7 @@ async function verifySidebar(port, readyFile, serverUrl, signal) {
     assert.ok(await frame.locator('#clear-all').isVisible());
     await frame.locator('#storage summary').click();
     console.log('PASS temporary mode and storage controls');
+    await frame.locator('#capabilities > summary').click();
     const check = frame.locator('#capability-check summary');
     await check.click();
     assert.ok(await frame.locator('#preset-tools').isHidden());

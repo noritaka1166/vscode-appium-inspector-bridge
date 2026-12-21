@@ -46,6 +46,10 @@ $('clear-server').onclick = () => send('clearServerSettings');
 $('clear-all').onclick = () => send('clearAllSettings');
 $('change-port').onclick = () => send('changePort');
 $('remote').onclick = () => send('openRemote');
+$('server-shortcut').onclick = () => {
+  $('server-tools').open = true;
+  $('server-url').focus();
+};
 $('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
   vscode.setState(null);
@@ -189,14 +193,13 @@ function showDevices(data) {
   deviceList = data.report.devices;
   $('device-notes').textContent = data.report.notes.join('\n');
   renderDevices();
-  const help = $('device-help');
-  help.hidden = !data.action;
-  help.textContent = data.action?.label ?? '';
-  help.onclick = data.action ? () => send(data.action.type) : null;
+  $('device-info').hidden = !data.report.notes.length;
+  if (!deviceList.length && data.report.notes.length)
+    $('device-info').open = true;
   $('android-check').hidden = !data.action;
   $('android-note').textContent = data.warning ?? '';
-  $('android-help').textContent = help.textContent;
-  $('android-help').onclick = help.onclick;
+  $('android-help').textContent = data.action?.label ?? '';
+  $('android-help').onclick = data.action ? () => send(data.action.type) : null;
 }
 
 function renderDevices() {
@@ -372,6 +375,12 @@ function showSessions(data) {
     (nextFocus ?? $('list-sessions')).focus({ preventScroll: true });
 }
 
+function moveSetupToSettings() {
+  const setup = $('setup');
+  if (setup.parentElement !== $('advanced') && !setup.open)
+    $('advanced').append(setup);
+}
+
 function showConnection(data) {
   const status = {
     checking: text.checking,
@@ -384,8 +393,12 @@ function showConnection(data) {
     external: text.external,
     unknown: text.unknown,
   };
-  $('connection-state').textContent =
-    `${status[data.status]}（${owner[data.owner]}）\n${data.url}`;
+  const state = $('connection-state');
+  state.textContent = [status[data.status], data.url]
+    .filter(Boolean)
+    .join(' · ');
+  state.title = [owner[data.owner], data.url].filter(Boolean).join(' · ');
+  if (data.status === 'connected') moveSetupToSettings();
   $('connection-state').dataset.status = data.status;
   $('server-url').setAttribute(
     'aria-invalid',
@@ -425,7 +438,12 @@ function showEnvironment(data) {
     results.append(row);
   }
   $('environment').hidden = false;
-  $('environment').open = true;
+  const problem = data.report.items.some(
+    (item) => item.status === 'warning' || item.status === 'error',
+  );
+  $('environment').open = problem || $('diagnostic-tools').open;
+  $('environment').dataset.status = problem ? 'warning' : 'ok';
+  if (data.report.canStart) moveSetupToSettings();
 }
 
 let returnFocus;
@@ -488,6 +506,7 @@ const messageHandlers = {
   },
   presetLoaded: ({ serverUrl, text }) => {
     if (serverUrl !== $('server-url').value) return;
+    $('capabilities').open = true;
     $('capability-check').open = true;
     $('validation-input').value = text;
     $('validation-input').oninput();
@@ -562,3 +581,4 @@ window.addEventListener('message', ({ data }) => {
   messageHandlers[data.type](data);
 });
 send('ready');
+if ($('device-tools').open) watchDevices();

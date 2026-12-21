@@ -134,19 +134,19 @@ During preflight or while waiting for the server to respond, choose **Cancel Sta
 
 In trusted workspaces, the device list refreshes every five seconds while its section is visible. Uncheck the refresh option to pause. Disconnecting the selected device clears the selection and JSON preview.
 
-Open **Devices & Capabilities** and select **Refresh Devices**. The extension lists connected Android devices, configured Android virtual devices (AVDs), and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
+Open **Devices** and select the refresh icon. The extension lists connected Android devices, configured Android virtual devices (AVDs), and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
 
-Filter by **Platform** and **OS version**. Devices are grouped by platform and version, newest first. Only duplicate names in the same group show an ID suffix.
+Filter by **Platform** and **Version**. Devices are grouped by platform and version, newest first. Only duplicate names in the same group show an ID suffix.
 
 When the Android SDK command `emulator -list-avds` is available, the list includes stopped AVDs. Unverified states appear as unknown. Unconnected AVDs use `appium:avd` instead of `appium:udid`. Refreshing or selecting a device does not start it.
 
-Choose **Start Device and Connect** to boot the selected Android emulator or iOS simulator, wait up to 180 seconds for readiness, start Appium Server if needed, and automatically start a session in the official Inspector. Physical Android devices must already be powered on and authorized for debugging. Cancelling does not shut down a started device.
+Choose **Start and Connect** to boot the selected Android emulator or iOS simulator, wait up to 180 seconds for readiness, start Appium Server if needed, and automatically start a session in the official Inspector. Physical Android devices must already be powered on and authorized for debugging. Cancelling does not shut down a started device.
 
-On an Android device or emulator, bring the target app to the foreground. Select that device in the sidebar and choose **Detect Current App**. The extension queries only the selected device through adb and adds `appium:appPackage` and `appium:appActivity` to the JSON preview. Detection does not start a server or session.
+On an Android device or emulator, bring the target app to the foreground. Select that device in the sidebar and choose **Capabilities → Detect Current App**. The extension queries only the selected device through adb and adds `appium:appPackage` and `appium:appActivity` to the JSON preview. Detection does not start a server or session.
 
 Detect again after switching apps or screens. Use **Clear App Details** to return to device-only capabilities. If the foreground activity cannot be launched directly, edit the activity in Inspector to use the app’s launcher activity.
 
-Choose **Open Inspector for Selected Device** to start Appium Server if needed and open a new tab with the endpoint and capabilities filled in. Device and Attach tabs show the platform and device name when available. Use **Copy JSON** if your plugin does not support prefilling. Review the capabilities and add any target application details before starting the session in Inspector.
+Choose **Capabilities → Edit in Inspector** to start Appium Server if needed and open a new tab with the endpoint and capabilities filled in. Device and Attach tabs show the platform and device name when available. Use **Copy JSON** if your plugin does not support prefilling. Review the capabilities and add any target application details before starting the session in Inspector.
 
 - Android: `appium:app`, `appium:appPackage`, and `appium:appActivity`
 - iOS: `appium:app` or `appium:bundleId`

@@ -281,7 +281,7 @@ export function launcherHtml(
         connection: '接続状態: 未確認',
         reconnect: '再接続',
         check: '環境チェック',
-        devices: '端末・Capabilities',
+        devices: '端末',
         sessions: '起動中セッション',
         sessionHelp:
           '選択したセッションを新しい公式 Inspector タブへ接続します。',
@@ -296,11 +296,11 @@ export function launcherHtml(
         autoRefresh: '10秒ごとに更新',
         refreshSessions: 'セッション一覧を更新',
         deviceHelp:
-          'ローカル端末を選んでJSONを生成します。「端末を起動して接続」でセッションを開始します。',
+          'ローカル端末を選んでJSONを生成します。「起動して接続」でセッションを開始します。',
         refresh: '端末一覧を更新',
         device: '端末',
         update: '端末一覧を更新してください',
-        openDevice: '選択した端末で Inspector を開く',
+        openDevice: 'Inspector で編集',
         copyJson: 'JSONをコピー',
         environment: '環境チェック結果',
         setup: '初回セットアップ',
@@ -316,7 +316,7 @@ export function launcherHtml(
         connection: 'Connection: Not checked',
         reconnect: 'Reconnect',
         check: 'Check Environment',
-        devices: 'Devices & Capabilities',
+        devices: 'Devices',
         sessions: 'Running Sessions',
         sessionHelp:
           'Attach the selected session in a new official Inspector tab.',
@@ -331,11 +331,11 @@ export function launcherHtml(
         autoRefresh: 'Refresh every 10 seconds',
         refreshSessions: 'Refresh Sessions',
         deviceHelp:
-          'Generate JSON from a local device. Choose Start Device and Connect to start a session.',
+          'Generate JSON from a local device. Choose Start and Connect to start a session.',
         refresh: 'Refresh Devices',
         device: 'Device',
         update: 'Refresh devices first',
-        openDevice: 'Open Inspector for Selected Device',
+        openDevice: 'Edit in Inspector',
         copyJson: 'Copy JSON',
         environment: 'Environment Check Results',
         setup: 'Initial Setup',
@@ -373,109 +373,123 @@ export function launcherHtml(
   </head>
   <body>
     <main>
-      <h1>Appium Inspector Bridge</h1>
-      <label>Appium Server URL<input id="server-url" value="${escapeHtml(initialUrl)}" autocomplete="off" spellcheck="false" aria-describedby="connection-state"></label>
-      <p id="connection-state" role="status" aria-atomic="true">${labels.connection}</p>
-      <div class="row">
-        <button id="profiles">${labels.profiles}</button>
-        <button id="reconnect">${labels.reconnect}</button>
+      <h1 class="sr-only">Appium Inspector Bridge</h1>
+      <div class="status-bar">
+        <p id="connection-state" role="status" aria-atomic="true">${labels.connection}</p>
+        <button id="server-shortcut" class="icon" aria-controls="server-tools" title="${localize('サーバー設定', 'Server Settings')}" aria-label="${localize('サーバー設定', 'Server Settings')}">⚙</button>
       </div>
-      <button id="launch">${labels.launch}</button>
-      <button id="open">${labels.open}</button>
-      <button id="remote">${localize('SSH でリモート Inspector を開く', 'Open Remote Inspector via SSH')}</button>
-      <button id="switch-tab">${localize('タブを切り替え', 'Switch Tab')}</button>
-      <p id="server-state" role="status">${labels.state}</p>
-      <div class="row">
-        <button id="stop" disabled>${labels.stop}</button>
-        <button id="logs">${labels.logs}</button>
-      </div>
-      <p id="discovery-state" role="status"></p>
+      <p id="notice" role="status"></p>
+      <div id="recovery"></div>
       <p id="discovery-restart" role="status" hidden></p>
+      <section id="port-check" data-status="warning" hidden>
+        <p id="port-note"></p>
+        <button id="change-port">${localize('別ポートを選択', 'Choose Another Port')}</button>
+      </section>
+      <section id="android-check" data-status="warning" hidden>
+        <p id="android-note"></p>
+        <button id="android-help"></button>
+      </section>
+      <details id="device-tools" open>
+        <summary title="${labels.deviceHelp}">${labels.devices}</summary>
+        <div class="device-filters">
+          <label>${localize('OS', 'Platform')}<select id="device-platform" disabled><option value="">${localize('すべて', 'All')}</option></select></label>
+          <label>${localize('バージョン', 'Version')}<select id="device-version" disabled><option value="">${localize('すべて', 'All')}</option></select></label>
+        </div>
+        <div class="device-row">
+          <select aria-label="${labels.device}" id="device-select" aria-describedby="device-notes" disabled><option value="">${labels.update}</option></select>
+          <button id="list-devices" class="icon" title="${labels.refresh}" aria-label="${labels.refresh}">↻</button>
+        </div>
+        <button id="connect-device" disabled title="${labels.deviceHelp}">${localize('起動して接続', 'Start and Connect')}</button>
+        <p id="device-validation" class="validation" role="status"></p>
+        <details id="device-info" hidden>
+          <summary>${localize('端末の検出情報', 'Device discovery details')}</summary>
+          <p id="device-notes" role="status"></p>
+        </details>
+      </details>
+      <details id="capabilities">
+        <summary>Capabilities</summary>
+        <button id="detect-app" hidden>${localize('現在のアプリを取得', 'Detect Current App')}</button>
+        <button id="clear-app" hidden>${localize('アプリ情報をクリア', 'Clear App Details')}</button>
+        <button id="open-device" disabled>${labels.openDevice}</button>
+        <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
+        <button id="device-preset" hidden disabled>${localize('端末の JSON をプリセットに保存', 'Save Device JSON as Preset')}</button>
+        <button id="copy-caps" disabled>${labels.copyJson}</button>
+        <details id="capability-check">
+          <summary>${localize('Capabilities の検証・プリセット', 'Validate Capabilities &amp; Presets')}</summary>
+          <p>${localize('JSON を 1 組入力してください。検証だけでは保存されません。', 'Enter one JSON capability set. Validation alone does not save it.')}</p>
+          <label>Capabilities JSON<textarea id="validation-input" aria-describedby="validation-result" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
+          <div class="row">
+            <button id="validate-caps">${localize('検証する', 'Validate')}</button>
+            <button id="clear-validation">${localize('クリア', 'Clear')}</button>
+          </div>
+          <div id="preset-tools" hidden>
+            <button id="save-preset">${localize('プリセットとして保存', 'Save as Preset')}</button>
+            <button id="manage-presets">${localize('プリセットを管理', 'Manage Presets')}</button>
+          </div>
+          <p id="validation-result" class="validation" role="status"></p>
+        </details>
+      </details>
       <details id="running-sessions">
-        <summary>${labels.sessions}</summary>
-        <p>${labels.sessionHelp}</p>
+        <summary title="${labels.sessionHelp}">${labels.sessions}</summary>
+        <p id="discovery-state" role="status"></p>
         <p>${labels.discoveryHelp}</p>
         <button id="discovery-settings">${labels.discoverySettings}</button>
         <button id="list-sessions">${labels.refreshSessions}</button>
         <label class="auto-refresh"><input type="checkbox" id="auto-sessions">${labels.autoRefresh}</label>
         <div id="session-list" role="status" aria-live="polite"></div>
       </details>
-      <details id="device-tools">
-        <summary>${labels.devices}</summary>
-        <p>${labels.deviceHelp}</p>
-        <label class="auto-refresh"><input type="checkbox" id="auto-devices" checked>${localize('5秒ごとに端末を更新', 'Refresh devices every 5 seconds')}</label>
-        <button id="list-devices">${labels.refresh}</button>
-        <p id="device-notes" role="status"></p>
-        <button id="device-help" hidden></button>
-        <div class="device-filters">
-          <label>${localize('プラットフォーム', 'Platform')}<select id="device-platform" disabled><option value="">${localize('すべて', 'All')}</option></select></label>
-          <label>${localize('OSバージョン', 'OS version')}<select id="device-version" disabled><option value="">${localize('すべて', 'All')}</option></select></label>
-        </div>
-        <label>${labels.device}<select id="device-select" aria-describedby="device-notes" disabled><option value="">${labels.update}</option></select></label>
-        <button id="detect-app" hidden>${localize('現在のアプリを取得', 'Detect Current App')}</button>
-        <button id="clear-app" hidden>${localize('アプリ情報をクリア', 'Clear App Details')}</button>
-        <button id="connect-device" disabled>${localize('端末を起動して接続', 'Start Device and Connect')}</button>
-        <button id="open-device" disabled>${labels.openDevice}</button>
-        <label>Capabilities JSON<textarea id="device-caps" rows="8" readonly spellcheck="false"></textarea></label>
-        <p id="device-validation" class="validation" role="status"></p>
-        <button id="device-preset" hidden disabled>${localize('端末の JSON をプリセットに保存', 'Save Device JSON as Preset')}</button>
-        <button id="copy-caps" disabled>${labels.copyJson}</button>
-        <p>${details.device}</p>
-      </details>
-      <details id="capability-check">
-        <summary>${localize('Capabilities の検証・プリセット', 'Validate Capabilities &amp; Presets')}</summary>
-        <p>${localize('JSON を 1 組入力してください。検証だけでは保存されません。', 'Enter one JSON capability set. Validation alone does not save it.')}</p>
-        <label>Capabilities JSON<textarea id="validation-input" aria-describedby="validation-result" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
+      <details id="server-tools">
+        <summary>${localize('サーバー設定', 'Server Settings')}</summary>
+        <label>Appium Server URL<input id="server-url" value="${escapeHtml(initialUrl)}" autocomplete="off" spellcheck="false" aria-describedby="connection-state"></label>
         <div class="row">
-          <button id="validate-caps">${localize('検証する', 'Validate')}</button>
-          <button id="clear-validation">${localize('クリア', 'Clear')}</button>
+          <button id="profiles">${labels.profiles}</button>
+          <button id="reconnect">${labels.reconnect}</button>
         </div>
-        <div id="preset-tools" hidden>
-          <button id="save-preset">${localize('プリセットとして保存', 'Save as Preset')}</button>
-          <button id="manage-presets">${localize('プリセットを管理', 'Manage Presets')}</button>
+        <button id="launch">${labels.launch}</button>
+        <button id="open">${labels.open}</button>
+        <button id="remote">${localize('SSH でリモート Inspector を開く', 'Open Remote Inspector via SSH')}</button>
+        <button id="switch-tab">${localize('タブを切り替え', 'Switch Tab')}</button>
+        <p id="server-state" role="status">${labels.state}</p>
+        <div class="row">
+          <button id="stop" disabled>${labels.stop}</button>
+          <button id="logs">${labels.logs}</button>
         </div>
-        <p id="validation-result" class="validation" role="status"></p>
       </details>
       <details id="diagnostic-tools">
-        <summary>${localize('環境・ドライバー・診断', 'Environment, Drivers &amp; Diagnostics')}</summary>
+        <summary>${localize('環境チェック・診断', 'Environment &amp; Diagnostics')}</summary>
         <button id="check-environment">${labels.check}</button>
         <button id="manage-drivers">${text.showDriverGuide}</button>
         <button id="export-diagnostics">${localize('診断レポートを作成', 'Create Diagnostic Report')}</button>
         <button id="export-logs">${localize('ログを保存', 'Export Logs')}</button>
       </details>
-      <details id="storage">
-        <summary>${labels.storage}</summary>
-        <p id="storage-state" role="status"></p>
-        <button id="storage-settings">${labels.storageSettings}</button>
-        <button id="clear-server">${labels.clearServer}</button>
-        <button id="clear-all">${labels.clearAll}</button>
-      </details>
       <details id="environment" hidden>
         <summary>${labels.environment}</summary>
         <p>${details.env}</p>
         <div id="environment-results" role="status" aria-live="polite"></div>
-        <section id="port-check" data-status="warning" hidden>
-          <p id="port-note"></p>
-          <button id="change-port">${localize('別ポートを選択', 'Choose Another Port')}</button>
-        </section>
-        <section id="android-check" data-status="warning" hidden>
-          <p id="android-note"></p>
-          <button id="android-help"></button>
-        </section>
       </details>
-      <details>
+      <details id="advanced">
+        <summary>${localize('詳細設定', 'Advanced Settings')}</summary>
+        <label class="auto-refresh"><input type="checkbox" id="auto-devices" checked>${localize('5秒ごとに端末を更新', 'Refresh devices every 5 seconds')}</label>
+        <details id="storage">
+          <summary>${labels.storage}</summary>
+          <p id="storage-state" role="status"></p>
+          <button id="storage-settings">${labels.storageSettings}</button>
+          <button id="clear-server">${labels.clearServer}</button>
+          <button id="clear-all">${labels.clearAll}</button>
+        </details>
+        <details>
+          <summary>${labels.usage}</summary>
+          <p>${details.device}</p>
+          <p>${details.usage}</p>
+        </details>
+      </details>
+      <details id="setup">
         <summary>${labels.setup}</summary>
         <button id="wizard">${localize('セットアップを開始', 'Start Setup Wizard')}</button>
         <p>${details.setup}</p>
         <button id="install">${labels.install}</button>
         <p>${details.drivers}</p>
       </details>
-      <details>
-        <summary>${labels.usage}</summary>
-        <p>${details.usage}</p>
-      </details>
-      <p id="notice" role="status"></p>
-      <div id="recovery"></div>
     </main>
     <div id="loading" hidden role="dialog" aria-modal="true" aria-labelledby="loading-label" tabindex="-1"><div><span id="loading-label" role="status">${text.working}</span><button id="cancel-startup" aria-keyshortcuts="Escape" hidden>${localize('起動をキャンセル', 'Cancel Startup')}</button></div></div>
     <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>
