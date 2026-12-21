@@ -26,15 +26,24 @@ export interface DeviceReport {
   androidFailed?: boolean;
   iosFailed?: boolean;
 }
-export type DeviceRunner = (command: string, args: string[]) => Promise<string>;
+export type DeviceRunner = (
+  command: string,
+  args: string[],
+  signal?: AbortSignal,
+) => Promise<string>;
 
-export const runDeviceCommand: DeviceRunner = (command, args) =>
+export const runDeviceCommand: DeviceRunner = (command, args, signal) =>
   new Promise((resolve, reject) => {
     const run = (file: string, fallback?: string): void => {
       execFile(
         file,
         args,
-        { timeout: 15_000, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' },
+        {
+          signal,
+          timeout: 15_000,
+          maxBuffer: 4 * 1024 * 1024,
+          encoding: 'utf8',
+        },
         (error, stdout, stderr) => {
           if (!error) {
             resolve(stdout);

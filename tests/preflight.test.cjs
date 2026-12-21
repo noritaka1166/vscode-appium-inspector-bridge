@@ -330,3 +330,86 @@ for (const blocked of ['devices', 'portCheck']) {
     },
   );
 }
+
+for (const reason of ['occupied', 'timeout']) {
+  test(`AVD retry after ${reason} resolves the same name after device list refresh`, async (t) => {
+    const { createInspectorLauncher } = require('../out/inspector-launcher');
+    const { StartupError } = require('../out/recovery');
+    const startup = require('../out/device-start');
+    const prepare = startup.prepareDevice;
+    let refreshed = false;
+    const opened = [];
+    const original = {
+      id: 'AVD:Pixel',
+      name: 'Pixel',
+      avd: 'Pixel',
+      platform: 'Android',
+      udid: '',
+    };
+    t.mock.method(startup, 'prepareDevice', (device, signal) =>
+      prepare(device, signal, {
+        async run(_, args) {
+          if (args[0] === 'devices')
+            return 'List of devices attached\nemulator-5554 device\nemulator-5556 device\n';
+          if (args[2] === 'emu')
+            return (args[1] === 'emulator-5554') !== refreshed
+              ? 'Pixel\nOK'
+              : 'Other\nOK';
+          return '1';
+        },
+        async startEmulator() {
+          assert.fail('must reuse the running AVD');
+        },
+      }),
+    );
+    const launcher = createInspectorLauncher({
+      output: { appendLine() {} },
+      post() {},
+      hasView: () => true,
+      vscode: {
+        workspace: { isTrusted: true },
+        window: { showInputBox: async () => '4724' },
+      },
+      selectedDevice(id) {
+        assert.equal(refreshed, false);
+        assert.equal(id, original.id);
+        return original;
+      },
+      connectionMonitor: { record() {} },
+      appiumServer: {
+        async isReachable(url) {
+          if (!refreshed) {
+            refreshed = true;
+            throw new StartupError(reason, url);
+          }
+          return true;
+        },
+      },
+      fetch: async () => ({ ok: true, text: async () => 'Appium Inspector' }),
+      inspectorPanels: {
+        async open(_, url, options) {
+          opened.push({ url, options });
+        },
+      },
+    });
+    await assert.rejects(
+      launcher.launch({
+        serverUrl: launcher.currentUrl,
+        deviceId: original.id,
+        autoStart: true,
+        serverOnly: false,
+      }),
+      StartupError,
+    );
+    const action = reason === 'occupied' ? 'choosePort' : 'retryStartup';
+    await launcher.retryLaunch(action);
+    await launcher.retryLaunch(action);
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].options.device.udid, 'emulator-5556');
+    assert.equal(opened[0].options.autoStart, true);
+    assert.equal(
+      new URL(opened[0].url).port,
+      reason === 'occupied' ? '4724' : '4723',
+    );
+  });
+}

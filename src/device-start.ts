@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import {
@@ -15,7 +15,7 @@ async function bootSimulator(udid: string, signal: AbortSignal) {
   });
 }
 
-function startEmulator(name: string, file = 'emulator'): Promise<void> {
+function startEmulator(name: string, file = 'emulator'): Promise<ChildProcess> {
   return new Promise((resolve, reject) => {
     const child = spawn(file, ['-avd', name], {
       detached: true,
@@ -29,7 +29,7 @@ function startEmulator(name: string, file = 'emulator'): Promise<void> {
     });
     child.once('spawn', () => {
       child.unref();
-      resolve();
+      resolve(child);
     });
   });
 }
@@ -51,7 +51,27 @@ export async function prepareDevice(
   cancellation: AbortSignal,
   commands = tools,
 ): Promise<Device> {
-  const signal = AbortSignal.any([cancellation, AbortSignal.timeout(180000)]);
+  const failure = new AbortController();
+  const signal = AbortSignal.any([
+    cancellation,
+    failure.signal,
+    AbortSignal.timeout(180000),
+  ]);
+  const run: typeof runDeviceCommand = (cmd, args) =>
+    commands.run(cmd, args, signal);
+  let child: ChildProcess | undefined;
+  function onExit(code: number | null, reason: NodeJS.Signals | null) {
+    if (code === 0) return;
+    const detail = reason ?? code;
+    failure.abort(
+      new Error(
+        t(
+          `「${device.name}」の起動中にエミュレーターが異常終了しました（${detail}）。Android Studio の Device Manager で起動できるか確認してください。`,
+          `Emulator "${device.name}" exited during startup (${detail}). Check that it starts in Android Studio Device Manager.`,
+        ),
+      ),
+    );
+  }
   try {
     signal.throwIfAborted();
     if (device.platform === 'iOS') {
@@ -59,22 +79,26 @@ export async function prepareDevice(
       return { ...device, booted: true };
     }
     const { avd } = device;
-    let serial = avd ? await findEmulator(avd, commands.run) : device.udid;
+    let serial = avd ? await findEmulator(avd, run) : device.udid;
     if (avd && !serial) {
       signal.throwIfAborted();
-      await commands.startEmulator(avd);
+      child = await commands.startEmulator(avd);
+      child.once('exit', onExit);
+      if (child.exitCode != null || child.signalCode != null)
+        onExit(child.exitCode, child.signalCode);
     }
     while (true) {
       signal.throwIfAborted();
-      if (!serial && avd) serial = await findEmulator(avd, commands.run);
+      if (!serial && avd) serial = await findEmulator(avd, run);
       if (serial) {
-        const booted = await commands.run('adb', [
+        const booted = await run('adb', [
           '-s',
           serial,
           'shell',
           'getprop',
           'sys.boot_completed',
         ]);
+        signal.throwIfAborted();
         if (booted.trim() === '1')
           return {
             ...device,
@@ -88,6 +112,7 @@ export async function prepareDevice(
     }
   } catch (error) {
     cancellation.throwIfAborted();
+    failure.signal.throwIfAborted();
     if (signal.aborted)
       throw new Error(
         t(
@@ -101,5 +126,7 @@ export async function prepareDevice(
         `Device startup failed. ${String(error)}`,
       ),
     );
+  } finally {
+    child?.off('exit', onExit);
   }
 }

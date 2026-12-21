@@ -78,7 +78,7 @@ export function createInspectorLauncher({
     autoStart?: boolean;
   }
   let failedLaunch:
-    | (LaunchRequest & { reason: StartupError['reason'] })
+    | (LaunchRequest & { reason: StartupError['reason']; sourceAvd?: Device })
     | undefined;
 
   async function checkLocalPort(raw: string) {
@@ -149,13 +149,22 @@ export function createInspectorLauncher({
         : previous.serverUrl;
     if (!url || previous !== failedLaunch) return;
     if (url !== previous.serverUrl) selectServer(url);
-    await launch({ ...previous, serverUrl: url });
+    await launch({ ...previous, serverUrl: url }, previous.sourceAvd);
   }
 
-  async function launch(request: LaunchRequest) {
+  async function launch(request: LaunchRequest, retryAvd?: Device) {
     failedLaunch = undefined;
     const { serverUrl, deviceId, serverOnly } = request;
-    let device = deviceId ? selectedDevice(deviceId) : undefined;
+    // A refresh replaces AVD:<name> with Android:<serial>. Resolve the original
+    // AVD by name again on retry, even if the serial has since been reused.
+    const selected =
+      retryAvd && vscode.workspace.isTrusted
+        ? retryAvd
+        : deviceId
+          ? selectedDevice(deviceId)
+          : undefined;
+    const sourceAvd = request.autoStart && selected?.avd ? selected : undefined;
+    let device = selected;
     if (startup || lifetime.signal.aborted) return;
     const selection = currentUrl;
     startup = new AbortController();
@@ -183,7 +192,7 @@ export function createInspectorLauncher({
         return;
       }
       if (error instanceof StartupError && currentUrl === selection)
-        failedLaunch = { ...request, reason: error.reason };
+        failedLaunch = { ...request, sourceAvd, reason: error.reason };
       throw error;
     } finally {
       startup = undefined;
@@ -369,7 +378,7 @@ export function createInspectorLauncher({
     startOfficial,
     selectServer,
     retryLaunch,
-    launch,
+    launch: (request: LaunchRequest) => launch(request),
     reconnect,
     openRemote: () =>
       openRemoteInspector(vscode, lifetime.signal, openOfficial),

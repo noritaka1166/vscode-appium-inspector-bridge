@@ -143,6 +143,7 @@ test('AVDs remain visible with unknown state when adb fails', async () => {
   assert.equal(report.androidFailed, true);
 });
 
+const { EventEmitter } = require('node:events');
 const { prepareDevice } = require('../out/device-start');
 const avd = {
   id: 'AVD:Pixel',
@@ -154,10 +155,12 @@ const avd = {
 
 test('startup waits for the selected AVD and uses its serial even with other devices', async () => {
   let starts = 0;
+  const child = new EventEmitter();
   const commands = {
     async startEmulator(name) {
       assert.equal(name, 'Pixel');
       starts++;
+      return child;
     },
     async run(cmd, args) {
       assert.equal(cmd, 'adb');
@@ -189,6 +192,7 @@ test('startup waits for the selected AVD and uses its serial even with other dev
     assert.ok(!('appium:avd' in caps));
   }
   assert.equal(starts, 1);
+  assert.equal(child.listenerCount('exit'), 0);
 });
 
 test('cancelling during boot prevents device readiness', async () => {
@@ -251,4 +255,49 @@ test('version filters use the AVD target, Android release and iOS runtime', asyn
     report.devices.map((d) => d.osVersion),
     ['15', '18.6'],
   );
+});
+
+test('emulator exit interrupts an active adb check and reports the exit code', {
+  timeout: 2000,
+}, async () => {
+  const child = new EventEmitter();
+  let started = false;
+  await assert.rejects(
+    prepareDevice(avd, new AbortController().signal, {
+      async startEmulator() {
+        started = true;
+        return child;
+      },
+      async run(_cmd, _args, signal) {
+        if (!started) return 'List of devices attached\n';
+        return new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), {
+            once: true,
+          });
+          child.emit('exit', 17, null);
+        });
+      },
+    }),
+    /Pixel.*17.*Device Manager/,
+  );
+  assert.equal(child.listenerCount('exit'), 0);
+});
+
+test('an emulator already terminated by a signal does not enter polling', async () => {
+  const child = Object.assign(new EventEmitter(), {
+    exitCode: null,
+    signalCode: 'SIGABRT',
+  });
+  await assert.rejects(
+    prepareDevice(avd, new AbortController().signal, {
+      async startEmulator() {
+        return child;
+      },
+      async run() {
+        return 'List of devices attached\n';
+      },
+    }),
+    /Pixel.*SIGABRT/,
+  );
+  assert.equal(child.listenerCount('exit'), 0);
 });
