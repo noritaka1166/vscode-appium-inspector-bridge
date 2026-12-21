@@ -569,8 +569,9 @@ test('palette starts only the server, opens a chosen device, switches tabs and c
   await h.command('startServer');
   assert.equal(h.launches.length, 1);
   assert.equal(h.panels().length, 0);
-  h.choose((items) => items[0]);
+  h.choose((items) => items.find((item) => item.id === 'ios-1'));
   await h.command('selectDevice');
+  h.choose((items) => items[0]);
   assert.match(h.panels()[0].title, /iPhone Test/);
   await h.open();
   await h.command('switchTab');

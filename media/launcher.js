@@ -25,7 +25,28 @@ const text = window.appiumInspectorBridgeText || {
   stopped: 'Stopped',
 };
 // The host validates previously saved state before rendering the input.
-if (vscode.getState()) vscode.setState(null);
+const previousState = vscode.getState();
+let savedUrl;
+let choice;
+const previousChoice = previousState?.deviceChoice;
+if (
+  previousChoice &&
+  ['platform', 'version', 'key'].every(
+    (field) =>
+      typeof previousChoice[field] === 'string' &&
+      previousChoice[field].length <= 512,
+  )
+) {
+  const { platform, version, key } = previousChoice;
+  choice = { platform, version, key };
+}
+function saveState() {
+  const state = {};
+  if (savedUrl) state.serverUrl = savedUrl;
+  if (choice) state.deviceChoice = choice;
+  vscode.setState(savedUrl || choice ? state : null);
+}
+if (previousState) saveState();
 let pendingUrl;
 let sessionTimer;
 let sessionSnapshot;
@@ -52,7 +73,8 @@ $('server-shortcut').onclick = () => {
 };
 $('profiles').onclick = () => send('serverProfiles');
 $('server-url').onchange = () => {
-  vscode.setState(null);
+  savedUrl = undefined;
+  saveState();
   $('port-check').hidden = true;
   $('recovery').replaceChildren();
   watchServer();
@@ -141,6 +163,10 @@ $('detect-app').onclick = () =>
 $('clear-app').onclick = () =>
   send('deviceCapabilities', { deviceId: $('device-select').value });
 $('device-select').onchange = () => {
+  rememberChoice();
+  previewSelection();
+};
+function previewSelection() {
   $('detect-app').hidden =
     $('device-select').selectedOptions[0]?.dataset.canDetect !== 'true';
   resetCopyFeedback();
@@ -152,7 +178,7 @@ $('device-select').onchange = () => {
   $('connect-device').disabled = $('open-device').disabled = true;
   if ($('device-select').value)
     send('deviceCapabilities', { deviceId: $('device-select').value });
-};
+}
 $('connect-device').onclick = () =>
   send('connectDevice', { deviceId: $('device-select').value });
 $('open-device').onclick = () =>
@@ -170,14 +196,34 @@ function resetCopyFeedback() {
 let deviceList = [];
 const platformFilter = $('device-platform');
 const versionFilter = $('device-version');
+function deviceKey(device) {
+  if (!device) return '';
+  if (device.runningAvd) return `AVD:${device.runningAvd}`;
+  // Emulator serials are reusable. Never persist one without its AVD name.
+  if (device.platform === 'Android' && /^emulator-\d+$/.test(device.udid))
+    return '';
+  return device.id;
+}
+function rememberChoice() {
+  const device = deviceList.find((d) => d.id === $('device-select').value);
+  choice = {
+    platform: platformFilter.value,
+    version: versionFilter.value,
+    key: deviceKey(device),
+  };
+  saveState();
+}
 platformFilter.onchange = () => {
   versionFilter.value = '';
   renderDevices();
+  rememberChoice();
 };
-versionFilter.onchange = renderDevices;
+versionFilter.onchange = () => {
+  renderDevices();
+  rememberChoice();
+};
 
-function updateFilter(filter, values) {
-  const previous = filter.value;
+function updateFilter(filter, values, previous) {
   filter.replaceChildren();
   for (const value of ['', ...values]) {
     const option = document.createElement('option');
@@ -192,7 +238,7 @@ function updateFilter(filter, values) {
 function showDevices(data) {
   deviceList = data.report.devices;
   $('device-notes').textContent = data.report.notes.join('\n');
-  renderDevices();
+  renderDevices(choice);
   $('device-info').hidden = !data.report.notes.length;
   if (!deviceList.length && data.report.notes.length)
     $('device-info').open = true;
@@ -202,7 +248,7 @@ function showDevices(data) {
   $('android-help').onclick = data.action ? () => send(data.action.type) : null;
 }
 
-function renderDevices() {
+function renderDevices(restore) {
   const select = $('device-select');
   const selected = select.value;
   const groupName = (d) =>
@@ -211,6 +257,7 @@ function renderDevices() {
   updateFilter(
     platformFilter,
     [...new Set(deviceList.map((d) => d.platform))].sort(compare),
+    restore?.platform ?? platformFilter.value,
   );
   const devices = deviceList.filter(
     (d) => !platformFilter.value || d.platform === platformFilter.value,
@@ -222,17 +269,29 @@ function renderDevices() {
       compare(a.name, b.name),
   );
   const groups = [...new Set(devices.map(groupName))];
-  updateFilter(versionFilter, groups);
+  updateFilter(versionFilter, groups, restore?.version ?? versionFilter.value);
   select.replaceChildren();
   const placeholder = document.createElement('option');
   placeholder.value = '';
   placeholder.textContent = devices.length ? text.selectDevice : text.noDevices;
   select.append(placeholder);
-  for (const name of groups) {
-    if (versionFilter.value && versionFilter.value !== name) continue;
+  const visible = devices.filter(
+    (d) => !versionFilter.value || groupName(d) === versionFilter.value,
+  );
+  const ready = (d) => (d.platform === 'Android' ? !d.avd : d.booted === true);
+  const sections = new Map();
+  for (const running of [true, false]) {
+    for (const device of visible) {
+      if (ready(device) !== running) continue;
+      const name = groupName(device);
+      const key = `${running}:${name}`;
+      if (!sections.has(key)) sections.set(key, { name, members: [] });
+      sections.get(key).members.push(device);
+    }
+  }
+  for (const { name, members } of sections.values()) {
     const group = document.createElement('optgroup');
     group.label = name;
-    const members = devices.filter((d) => groupName(d) === name);
     for (const device of members) {
       const option = document.createElement('option');
       option.value = device.id;
@@ -252,16 +311,16 @@ function renderDevices() {
     }
     select.append(group);
   }
-  select.disabled = !devices.length;
-  if (
-    selected &&
-    devices.some(
-      (d) =>
-        d.id === selected &&
-        (!versionFilter.value || groupName(d) === versionFilter.value),
-    )
-  ) {
-    select.value = selected;
+  select.disabled = !visible.length;
+  const match = restore?.key
+    ? visible.find((d) => deviceKey(d) === restore.key)
+    : visible.find((d) => d.id === selected);
+  if (match) {
+    select.value = match.id;
+    if (selected !== match.id) {
+      previewSelection();
+      return;
+    }
     $('detect-app').hidden =
       select.selectedOptions[0]?.dataset.canDetect !== 'true';
     return;
@@ -465,6 +524,18 @@ function showLoading(data) {
   const entering = data.active && $('loading').hidden;
   if (entering && main.contains(document.activeElement))
     returnFocus = document.activeElement;
+  const steps = $('startup-steps');
+  if (!data.active || entering) steps.hidden = true;
+  if (data.step) {
+    steps.hidden = false;
+    Array.from(steps.children).forEach((item, index) => {
+      item.setAttribute(
+        'aria-current',
+        index + 1 === data.step ? 'step' : 'false',
+      );
+      item.classList.toggle('done', index + 1 < data.step);
+    });
+  }
   $('loading').hidden = !data.active;
   $('loading-label').textContent = data.label || text.working;
   main.inert = data.active;
@@ -539,7 +610,8 @@ const messageHandlers = {
     )
       return;
     pendingUrl = undefined;
-    vscode.setState({ serverUrl });
+    savedUrl = serverUrl;
+    saveState();
   },
   profileSelected: ({ serverUrl }) => {
     resetSessions();

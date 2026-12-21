@@ -143,3 +143,33 @@ details details { margin-inline-start: 8px; }
   grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr));
   gap: 0 8px;
 }
+#startup-steps {
+  list-style: none;
+  counter-reset: stage;
+  padding: 0;
+  margin: 0 auto 18px;
+  text-align: start;
+  width: fit-content;
+}
+#startup-steps li {
+  counter-increment: stage;
+  color: var(--vscode-descriptionForeground);
+  padding: 4px 0;
+}
+#startup-steps li::before {
+  content: counter(stage);
+  display: inline-grid;
+  place-items: center;
+  margin-inline-end: 9px;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+#startup-steps .done::before { content: '✓'; }
+#startup-steps [aria-current="step"] { color: var(--vscode-foreground); font-weight: 600; }
+#startup-steps [aria-current="step"]::before {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}

@@ -174,12 +174,20 @@ export function createInspectorLauncher({
       if (request.autoStart && device) {
         serverKey(serverUrl);
         progress(
-          t('端末の起動完了を待っています…', 'Waiting for device startup…'),
+          device.avd || (device.platform === 'iOS' && !device.booted)
+            ? t('端末を起動しています…', 'Starting device…')
+            : t('端末を確認しています…', 'Checking device…'),
+          1,
         );
-        device = await prepareDevice(device, signal);
+        device = await prepareDevice(device, signal, undefined, () => {
+          progress(
+            t('端末の起動完了を待っています…', 'Waiting for device startup…'),
+            2,
+          );
+        });
         signal.throwIfAborted();
       }
-      await ensureServer(serverUrl, signal);
+      await ensureServer(serverUrl, signal, request.autoStart);
       signal.throwIfAborted();
     } catch (error) {
       if (signal.aborted && error === signal.reason) {
@@ -198,6 +206,8 @@ export function createInspectorLauncher({
       startup = undefined;
       publishStartup();
     }
+    if (request.autoStart)
+      progress(t('Inspector に接続しています…', 'Connecting to Inspector…'), 4);
     if (!serverOnly)
       return openOfficial(serverUrl, { device, autoStart: request.autoStart });
     void vscode.window.showInformationMessage(
@@ -205,9 +215,9 @@ export function createInspectorLauncher({
     );
   }
 
-  function progress(label: string) {
+  function progress(label: string, step?: number) {
     output.appendLine(label);
-    post({ type: 'loading', active: true, label });
+    post({ type: 'loading', active: true, label, step });
   }
 
   async function needsServer(serverUrl: string, signal: AbortSignal) {
@@ -254,7 +264,16 @@ export function createInspectorLauncher({
     return true;
   }
 
-  async function ensureServer(serverUrl: string, signal: AbortSignal) {
+  async function ensureServer(
+    serverUrl: string,
+    signal: AbortSignal,
+    autoStart = false,
+  ) {
+    if (autoStart)
+      progress(
+        t('Appium Server を準備しています…', 'Preparing Appium Server…'),
+        3,
+      );
     // Allow two 15s CLI stages plus the status and port probes.
     const deadline = new AbortController();
     const checks = AbortSignal.any([signal, deadline.signal]);

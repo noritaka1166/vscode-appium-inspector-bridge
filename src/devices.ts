@@ -16,6 +16,7 @@ export interface Device {
   booted?: boolean;
   osVersion?: string;
   avd?: string;
+  runningAvd?: string;
   foregroundApp?: AndroidApp;
 }
 export interface DeviceReport {
@@ -316,7 +317,10 @@ async function addVirtualDevices(report: DeviceReport, run: DeviceRunner) {
           const name = result.trim().split(/\r?\n/)[0];
           if (!name || name === 'OK' || name.startsWith('KO:'))
             uncertain = true;
-          else names.delete(name);
+          else {
+            device.runningAvd = name;
+            names.delete(name);
+          }
         } catch {
           uncertain = true;
         }

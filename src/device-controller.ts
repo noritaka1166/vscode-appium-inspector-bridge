@@ -136,13 +136,17 @@ export function createDeviceController({
           'No devices found. Check USB connections and emulators.',
         ),
       );
+    const ready = (device: Device) =>
+      device.platform === 'Android' ? !device.avd : device.booted === true;
     const pick = await vscode.window.showQuickPick(
-      devices.map((device) => ({
-        label: device.name,
-        description: `${device.platform} · ${device.state}`,
-        detail: device.udid,
-        id: device.id,
-      })),
+      [...devices]
+        .sort((a, b) => Number(ready(b)) - Number(ready(a)))
+        .map((device) => ({
+          label: device.name,
+          description: `${device.platform} · ${device.state}`,
+          detail: device.udid,
+          id: device.id,
+        })),
       { title: t('端末を選択', 'Select Device') },
     );
 

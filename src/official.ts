@@ -491,7 +491,14 @@ export function launcherHtml(
         <p>${details.drivers}</p>
       </details>
     </main>
-    <div id="loading" hidden role="dialog" aria-modal="true" aria-labelledby="loading-label" tabindex="-1"><div><span id="loading-label" role="status">${text.working}</span><button id="cancel-startup" aria-keyshortcuts="Escape" hidden>${localize('起動をキャンセル', 'Cancel Startup')}</button></div></div>
+    <div id="loading" hidden role="dialog" aria-modal="true" aria-labelledby="loading-label" tabindex="-1"><div>
+      <ol id="startup-steps" hidden>
+        <li>${localize('端末起動', 'Start device')}</li>
+        <li>${localize('起動待機', 'Wait for device')}</li>
+        <li>${localize('Server 起動', 'Start server')}</li>
+        <li>${localize('接続', 'Connect')}</li>
+      </ol>
+      <span id="loading-label" role="status">${text.working}</span><button id="cancel-startup" aria-keyshortcuts="Escape" hidden>${localize('起動をキャンセル', 'Cancel Startup')}</button></div></div>
     <script nonce="${nonce}">window.appiumInspectorBridgeText=${serializedText};window.appiumInspectorBridgeProtocol=${serializedProtocol};</script>
     <script nonce="${nonce}" src="${script}"></script>
   </body>

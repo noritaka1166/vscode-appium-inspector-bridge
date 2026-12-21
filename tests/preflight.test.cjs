@@ -339,6 +339,7 @@ for (const reason of ['occupied', 'timeout']) {
     const prepare = startup.prepareDevice;
     let refreshed = false;
     const opened = [];
+    const steps = [];
     const original = {
       id: 'AVD:Pixel',
       name: 'Pixel',
@@ -346,25 +347,32 @@ for (const reason of ['occupied', 'timeout']) {
       platform: 'Android',
       udid: '',
     };
-    t.mock.method(startup, 'prepareDevice', (device, signal) =>
-      prepare(device, signal, {
-        async run(_, args) {
-          if (args[0] === 'devices')
-            return 'List of devices attached\nemulator-5554 device\nemulator-5556 device\n';
-          if (args[2] === 'emu')
-            return (args[1] === 'emulator-5554') !== refreshed
-              ? 'Pixel\nOK'
-              : 'Other\nOK';
-          return '1';
+    t.mock.method(startup, 'prepareDevice', (device, signal, _, waiting) =>
+      prepare(
+        device,
+        signal,
+        {
+          async run(_, args) {
+            if (args[0] === 'devices')
+              return 'List of devices attached\nemulator-5554 device\nemulator-5556 device\n';
+            if (args[2] === 'emu')
+              return (args[1] === 'emulator-5554') !== refreshed
+                ? 'Pixel\nOK'
+                : 'Other\nOK';
+            return '1';
+          },
+          async startEmulator() {
+            assert.fail('must reuse the running AVD');
+          },
         },
-        async startEmulator() {
-          assert.fail('must reuse the running AVD');
-        },
-      }),
+        waiting,
+      ),
     );
     const launcher = createInspectorLauncher({
       output: { appendLine() {} },
-      post() {},
+      post(message) {
+        if (message.step) steps.push(message.step);
+      },
       hasView: () => true,
       vscode: {
         workspace: { isTrusted: true },
@@ -404,6 +412,7 @@ for (const reason of ['occupied', 'timeout']) {
     const action = reason === 'occupied' ? 'choosePort' : 'retryStartup';
     await launcher.retryLaunch(action);
     await launcher.retryLaunch(action);
+    assert.deepEqual(steps, [1, 2, 3, 1, 2, 3, 4]);
     assert.equal(opened.length, 1);
     assert.equal(opened[0].options.device.udid, 'emulator-5556');
     assert.equal(opened[0].options.autoStart, true);

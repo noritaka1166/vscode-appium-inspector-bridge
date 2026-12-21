@@ -134,6 +134,8 @@ During preflight or while waiting for the server to respond, choose **Cancel Sta
 
 In trusted workspaces, the device list refreshes every five seconds while its section is visible. Uncheck the refresh option to pause. Disconnecting the selected device clears the selection and JSON preview.
 
+Running devices appear first. Reopening the workspace restores the last platform, version and device when available, without starting a session. The connection dialog tracks device startup, readiness, server startup and connection.
+
 Open **Devices** and select the refresh icon. The extension lists connected Android devices, configured Android virtual devices (AVDs), and available iOS simulators, then generates a JSON template with `platformName`, `appium:automationName`, `appium:udid`, and `appium:deviceName`.
 
 Filter by **Platform** and **Version**. Devices are grouped by platform and version, newest first. Only duplicate names in the same group show an ID suffix.

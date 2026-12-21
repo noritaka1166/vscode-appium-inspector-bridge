@@ -127,6 +127,7 @@ test('lists stopped AVDs once and excludes connected emulator names', async () =
     return 'Medium_Phone\r\nOK\r\n';
   }, 'linux');
   assert.equal(report.devices.length, 2);
+  assert.equal(report.devices[0].runningAvd, 'Medium_Phone');
   const avd = report.devices[1];
   assert.match(avd.state, /停止中|stopped/);
   const caps = JSON.parse(capabilitiesFor(avd));

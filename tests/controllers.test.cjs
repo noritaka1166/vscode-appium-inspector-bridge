@@ -206,3 +206,29 @@ test('preflight reuses only recent successful checks of the same runtime and man
   await environment.preflight();
   assert.equal(checks, 5);
 });
+
+test('device picker puts connected and booted devices before stopped devices', async () => {
+  const devices = [
+    { id: 'stopped', platform: 'Android', avd: 'Pixel' },
+    { id: 'booted', platform: 'iOS', booted: true },
+    { id: 'connected', platform: 'Android' },
+  ];
+  const controller = createDeviceController({
+    vscode: {
+      workspace: { isTrusted: true },
+      window: {
+        showQuickPick: async (items) => {
+          assert.deepEqual(
+            items.map((item) => item.id),
+            ['booted', 'connected', 'stopped'],
+          );
+          return items[0];
+        },
+      },
+    },
+    listDevices: async () => ({ devices, notes: [] }),
+    post() {},
+  });
+  assert.equal((await controller.selectDevice()).id, 'booted');
+  assert.equal(devices[0].id, 'stopped');
+});

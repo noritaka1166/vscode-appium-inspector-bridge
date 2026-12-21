@@ -50,6 +50,7 @@ export async function prepareDevice(
   device: Device,
   cancellation: AbortSignal,
   commands = tools,
+  onWaiting?: () => void,
 ): Promise<Device> {
   const failure = new AbortController();
   const signal = AbortSignal.any([
@@ -75,7 +76,9 @@ export async function prepareDevice(
   try {
     signal.throwIfAborted();
     if (device.platform === 'iOS') {
-      await commands.bootSimulator(device.udid, signal);
+      const boot = commands.bootSimulator(device.udid, signal);
+      onWaiting?.();
+      await boot;
       return { ...device, booted: true };
     }
     const { avd } = device;
@@ -87,6 +90,7 @@ export async function prepareDevice(
       if (child.exitCode != null || child.signalCode != null)
         onExit(child.exitCode, child.signalCode);
     }
+    onWaiting?.();
     while (true) {
       signal.throwIfAborted();
       if (!serial && avd) serial = await findEmulator(avd, run);
