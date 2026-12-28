@@ -21,7 +21,9 @@ export function createDeviceController({
   detectForegroundApp: (device: Device) => Promise<AndroidApp>;
 }) {
   let deviceReport: DeviceReport | undefined;
-  let detected: { deviceId: string; app?: AndroidApp } | undefined;
+  let detected:
+    | { deviceId: string; runningAvd?: string; app?: AndroidApp }
+    | undefined;
   let scanning: Promise<void> | undefined;
 
   function publishDevices(report: DeviceReport) {
@@ -53,7 +55,11 @@ export function createDeviceController({
       return;
     if (
       detected &&
-      !report.devices.some((device) => device.id === detected?.deviceId)
+      !report.devices.some(
+        (device) =>
+          device.id === detected?.deviceId &&
+          device.runningAvd === detected?.runningAvd,
+      )
     )
       detected = undefined;
     deviceReport = report;
@@ -92,13 +98,13 @@ export function createDeviceController({
       throw new Error(
         t('Android 端末を選択してください。', 'Select an Android device.'),
       );
-    const request = { deviceId };
+    const request = { deviceId, runningAvd: device.runningAvd };
     detected = request;
     if (device.foregroundApp) preview(selectedDevice(deviceId));
     const app = await detectForegroundApp(device);
     if (detected !== request) return;
     const current = selectedDevice(deviceId);
-    detected = { deviceId, app };
+    detected = { ...request, app };
     preview({ ...current, foregroundApp: app });
   }
 

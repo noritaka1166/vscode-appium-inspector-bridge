@@ -232,3 +232,27 @@ test('device picker puts connected and booted devices before stopped devices', a
   assert.equal((await controller.selectDevice()).id, 'booted');
   assert.equal(devices[0].id, 'stopped');
 });
+
+test('a different AVD on the same serial does not inherit the detected app', async () => {
+  const id = 'Android:emulator-5554';
+  let runningAvd = 'Pixel';
+  const controller = createDeviceController({
+    vscode: { workspace: { isTrusted: true } },
+    post() {},
+    listDevices: async () => ({
+      devices: [{ id, platform: 'Android', udid: 'emulator-5554', runningAvd }],
+      notes: [],
+    }),
+    detectForegroundApp: async () => ({
+      appPackage: 'com.example',
+      appActivity: 'com.example.Main',
+    }),
+  });
+  await controller.loadDevices();
+  await controller.detectApp(id);
+  await controller.loadDevices();
+  assert.ok(controller.selectedDevice(id).foregroundApp);
+  runningAvd = 'Tablet';
+  await controller.loadDevices(true);
+  assert.equal(controller.selectedDevice(id).foregroundApp, undefined);
+});

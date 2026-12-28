@@ -302,3 +302,24 @@ test('an emulator already terminated by a signal does not enter polling', async 
   );
   assert.equal(child.listenerCount('exit'), 0);
 });
+
+test('an unresponsive emulator does not hide a later running AVD', async () => {
+  const commands = {
+    async run(_cmd, args) {
+      if (args[0] === 'devices')
+        return 'List of devices attached\nemulator-5554 device\nemulator-5556 device';
+      if (args[1] === 'emulator-5554') throw new Error('console unavailable');
+      return args[2] === 'emu' ? 'Pixel\nOK' : '1';
+    },
+    async startEmulator() {
+      assert.fail('Do not start another emulator');
+    },
+  };
+  const signal = new AbortController().signal;
+  const ready = await prepareDevice(avd, signal, commands);
+  assert.equal(ready.udid, 'emulator-5556');
+  await assert.rejects(
+    prepareDevice({ ...avd, avd: 'Tablet' }, signal, commands),
+    /console unavailable/,
+  );
+});

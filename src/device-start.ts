@@ -28,13 +28,31 @@ async function startEmulator(name: string): Promise<ChildProcess> {
 
 const tools = { run: runDeviceCommand, startEmulator, bootSimulator };
 
-async function findEmulator(name: string, run: typeof tools.run) {
+async function findEmulator(
+  name: string,
+  run: typeof tools.run,
+  signal: AbortSignal,
+) {
   const report = parseAndroid(await run('adb', ['devices', '-l']));
+  let lookupError: unknown;
   for (const device of report.devices) {
     if (!/^emulator-\d+$/.test(device.udid)) continue;
-    const result = await run('adb', ['-s', device.udid, 'emu', 'avd', 'name']);
-    if (result.trim().split(/\r?\n/)[0] === name) return device.udid;
+    try {
+      const result = await run('adb', [
+        '-s',
+        device.udid,
+        'emu',
+        'avd',
+        'name',
+      ]);
+      if (result.trim().split(/\r?\n/)[0] === name) return device.udid;
+    } catch (error) {
+      signal.throwIfAborted();
+      lookupError ??= error;
+    }
   }
+  // An unidentified emulator could already be running the requested AVD.
+  if (lookupError) throw lookupError;
   return undefined;
 }
 
@@ -47,7 +65,7 @@ async function waitForAndroid(
   const { avd } = device;
   while (true) {
     signal.throwIfAborted();
-    if (!serial && avd) serial = await findEmulator(avd, run);
+    if (!serial && avd) serial = await findEmulator(avd, run, signal);
     if (serial) {
       const booted = await run('adb', [
         '-s',
@@ -106,7 +124,7 @@ export async function prepareDevice(
       return { ...device, booted: true };
     }
     const { avd } = device;
-    const serial = avd ? await findEmulator(avd, run) : device.udid;
+    const serial = avd ? await findEmulator(avd, run, signal) : device.udid;
     if (avd && !serial) {
       signal.throwIfAborted();
       child = await commands.startEmulator(avd);
